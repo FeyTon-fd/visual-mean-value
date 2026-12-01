@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0d0f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f4f3ee" media="(prefers-color-scheme: light)">
+<meta name="format-detection" content="telephone=no">
+<script>
+  /* 主题优先级：?theme= → localStorage 记忆 → 构建时写死的 data-theme
+     放在 <head> 里执行，避免刷新时闪一下深色 */
+  (function () {
+    var t = null;
+    try { t = new URLSearchParams(location.search).get('theme'); } catch (e) { }
+    if (t !== 'light' && t !== 'dark') {
+      try { t = localStorage.getItem('mvt.theme'); } catch (e) { }
+    }
+    if (t === 'light') document.documentElement.dataset.theme = 'light';
+    else if (t === 'dark') document.documentElement.removeAttribute('data-theme');
+  })();
+</script>
+<title>中值定理剧场 · Rolle / Lagrange / Cauchy</title>
+<style>
+:root{
+  /* 墨与纸 */
+  --bg:#0c0d0f; --panel:#131417; --panel2:#17181b; --line:#25272b; --line-soft:#1c1e21;
+  --text:#e9e6dd; --muted:#9a9ca2; --faint:#7c7f85;
+
+  /* 图上仅有的四色：铅笔蓝 / 弦黄 / 朱批红 / ξ 绿 */
+  --accent:#8ab4d4; --chord:#d8b25e; --tan:#d4706f; --xi:#6fbf9e; --aux:#a08ad0;
+  --ok:#6cc39a; --bad:#d9736c; --warn:#d9a441;
+
+  /* canvas 专用（plot.js 读取） */
+  --plot-bg:#101114; --plot-grid:#1d1f24; --plot-grid-strong:#2e3137;
+  --plot-text:#8d8f95; --hud-bg:rgba(12,13,15,.82);
+
+  /* 字体与几何 */
+  --serif:Georgia,"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --r:3px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background-color:var(--bg);
+  background-image:
+    linear-gradient(rgba(255,255,255,.022) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.022) 1px, transparent 1px);
+  background-size:26px 26px, 26px 26px;
+  background-attachment:fixed;
+  color:var(--text);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+
+/* ---------- header ---------- */
+header{
+  padding:10px 22px 0;border-bottom:1px solid var(--line);
+  background:rgba(12,13,15,.92);backdrop-filter:blur(10px);
+  position:sticky;top:0;z-index:20;
+}
+[data-theme="light"] header{ background:rgba(244,243,238,.92); }
+.head-row{display:flex;align-items:center;gap:14px}
+.brand{display:flex;align-items:baseline;gap:12px;margin-right:auto}
+.brand h1{font-family:var(--serif);font-size:20px;margin:0;letter-spacing:.01em;font-weight:600}
+.sub{color:var(--faint);font-size:12px;letter-spacing:.02em}
+.tabs{display:flex;gap:22px;flex-wrap:wrap;margin-top:9px}
+.tabs button{
+  background:transparent;border:0;border-bottom:1px solid transparent;color:var(--muted);
+  padding:6px 0 7px;border-radius:0;cursor:pointer;font:inherit;font-size:13.5px;
+  transition:color .15s,border-color .15s;
+}
+.tabs button:hover{color:var(--text)}
+.tabs button.active{color:var(--text);border-bottom-color:var(--text)}
+
+/* ---------- layout ---------- */
+main{padding:16px 20px 8px}
+.tab{display:none}
+.tab.show{display:block}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start}
+.narrow{max-width:1080px;margin:0 auto}
+
+.canvas-col{min-width:0}
+.canvas-card{
+  background:var(--plot-bg);border:1px solid var(--line);border-radius:var(--r);
+  overflow:hidden;
+}
+#cvMain{display:block;width:100%;height:min(58vh,540px)}
+.aux{margin-top:10px}
+#cvAux{display:block;width:100%;height:170px}
+.aux-cap{padding:9px 14px 0;color:var(--aux);font-size:12.5px;letter-spacing:.2px}
+#cvCauchy{display:block;width:100%;height:min(64vh,600px)}
+
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin:10px 4px 0;color:var(--muted);font-size:12.5px;align-items:center}
+.legend .sw{display:inline-block;width:18px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.sw.f{background:var(--accent)}
+.sw.chord{background:var(--chord)}
+.sw.tan{background:var(--tan)}
+.sw.xi{background:var(--xi)}
+.legend .hint{color:#68809a}
+
+/* ---------- panel ---------- */
+.panel{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:18px}
+@media (max-width:1080px){ .panel{border-left:0;padding-left:0} }
+.block{
+  background:transparent;border:0;border-top:1px solid var(--line-soft);
+  border-radius:0;padding:13px 0 12px;
+}
+.panel > .block:first-child{border-top:0;padding-top:4px}
+.lbl{display:block;color:var(--muted);font-size:12px;letter-spacing:.6px;margin-bottom:8px;text-transform:uppercase}
+select,input[type=text],input[type=number],input:not([type]){
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  border-radius:var(--r);padding:8px 10px;font:inherit;font-size:13.5px;width:100%;
+}
+select:focus,input:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.row.tight{margin-top:0}
+.row.wrap{flex-wrap:wrap}
+.mini{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;flex:1;min-width:96px}
+.mini input{padding:6px 8px;font-size:13px}
+
+button{font-family:inherit;cursor:pointer;border-radius:var(--r);border:1px solid var(--line);
+  background:var(--panel2);color:var(--text);padding:8px 12px;font-size:13px;transition:.15s}
+button:hover{border-color:#31517a;background:#132136}
+button.primary{background:transparent;border-color:var(--line);color:var(--text)}
+button.primary:hover{background:rgba(233,230,221,.06);border-color:var(--text)}
+#startExplore{background:var(--text);border-color:var(--text);color:var(--bg);font-weight:600}
+#startExplore:hover{background:#fff;border-color:#fff;color:#0c0d0f}
+button.ghost{background:transparent}
+button.small{padding:6px 11px;font-size:12.5px}
+
+.readout .kv{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px dashed rgba(30,48,73,.8);font-size:13px}
+.readout .kv:last-child{border-bottom:0}
+.readout .kv span{color:var(--muted)}
+.readout .kv b{font-family:var(--mono);color:var(--text);font-variant-numeric:tabular-nums;font-weight:500;text-align:right;font-size:12.5px}
+.readout .kv.col{display:block}
+.readout .kv.col b{display:block;text-align:left;margin-top:2px;font-size:12.5px;color:var(--xi)}
+
+.chk{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;cursor:pointer}
+.chk input{width:auto}
+.hint{color:#68809a;font-size:12px;margin-top:8px}
+.err{color:var(--bad);font-size:12.5px;min-height:0}
+.err:empty{display:none}
+
+.verdict{padding:11px 13px;border-radius:var(--r);font-size:13px;line-height:1.55;border:1px solid var(--line);background:var(--panel2);color:var(--muted)}
+.verdict.good{border-color:rgba(111,191,158,.4);background:rgba(111,191,158,.07);color:#c8e8d9}
+.verdict.bad{border-color:rgba(217,115,108,.4);background:rgba(217,115,108,.07);color:#f0cfcb}
+.verdict.warn{border-color:rgba(217,164,65,.4);background:rgba(217,164,65,.07);color:#ecd8b0}
+
+.checks{display:flex;flex-direction:column;gap:5px}
+.chk-line{font-size:12.5px;line-height:1.5;padding-left:2px}
+.chk-line.ok{color:#7fd8b4}
+.chk-line.warn{color:var(--warn)}
+.chk-line.err{color:#ff9b9b}
+
+.note{color:var(--muted);font-size:12.5px;line-height:1.65;background:var(--panel2);
+  border-left:2px solid var(--muted);border-radius:0 var(--r) var(--r) 0;padding:10px 12px}
+.note.tight{font-size:13px;line-height:1.7}
+.note b{color:var(--text)}
+.note:empty{display:none}
+
+/* ---------- 反例 · 纠错 ---------- */
+.lead{color:var(--muted);font-size:14px;line-height:1.75;max-width:860px;margin:4px 0 20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;margin-bottom:14px}
+.card h3{margin:0 0 10px;font-size:15.5px;color:#ffd9a8;font-weight:620}
+.card p{margin:6px 0;font-size:13.5px;line-height:1.75}
+.card .say{color:#ffb3b3;font-size:13px;background:rgba(255,107,107,.07);border-radius:var(--r);padding:8px 10px}
+.card .why{color:#9fd7ff;font-size:13px}
+.card .ref{color:#6f88a1;font-size:12.5px;border-top:1px dashed var(--line);padding-top:8px;margin-top:10px}
+.card .row{margin-top:12px}
+.card b{color:var(--text)}
+
+/* ---------- 验算台 ---------- */
+table.vt{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0 14px}
+table.vt th,table.vt td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+table.vt th{color:var(--muted);font-weight:500;font-size:12px;letter-spacing:.4px;background:var(--panel)}
+table.vt tbody tr:hover{background:rgba(90,200,250,.05)}
+table.vt td.num{font-variant-numeric:tabular-nums;color:var(--accent)}
+.tag{display:inline-block;padding:2px 8px;border-radius:2px;font-size:11.5px}
+.tag.ok{background:rgba(61,220,151,.14);color:var(--ok)}
+.tag.bad{background:rgba(255,107,107,.14);color:var(--bad)}
+.caveat{color:var(--muted);font-size:12.5px;line-height:1.7;background:var(--panel2);border-radius:var(--r);padding:11px 13px}
+
+/* ---------- footer ---------- */
+footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  padding:14px 20px 20px;color:#5f7c96;font-size:12px;border-top:1px solid var(--line);margin-top:10px}
+footer .credit{color:#4d6580}
+
+/* ---------- 投影模式 ---------- */
+body.stage{font-size:15px}
+body.stage header{padding:16px 26px}
+body.stage .brand h1{font-size:23px}
+body.stage .sub{font-size:14px}
+body.stage .tabs button{font-size:15px;padding:9px 16px}
+body.stage #cvMain{height:min(58vh,580px)}
+body.stage #cvAux{height:180px}
+body.stage #cvCauchy{height:min(70vh,660px)}
+body.stage .workspace{grid-template-columns:minmax(0,1fr) 400px}
+body.stage .panel,body.stage .block{font-size:14px}
+body.stage .verdict{font-size:14.5px}
+body.stage .note{font-size:13.5px}
+
+@media (max-width:1080px){
+  .workspace{grid-template-columns:1fr}
+  #cvMain{height:46vh}
+  body.stage .workspace{grid-template-columns:1fr}
+}
+
+
+/* ---------- 本轮新增（组员复核 P0） ---------- */
+canvas { touch-action: none; }          /* 触屏拖动画布时不要跟着滚页面 */
+
+.verdict .blk { margin: 4px 0; }
+.verdict .blk.mini-note { opacity: .72; font-size: 11.5px; line-height: 1.5; }
+.verdict.warn {
+  border-color: rgba(255,180,84,.45);
+  background: rgba(255,180,84,.09);
+  color: #ffdca8;
+}
+
+.anim-msg {
+  display: none;
+  margin-top: 9px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #ffb454;
+  border-left: 2px solid rgba(255,180,84,.7);
+  padding: 5px 9px;
+  background: rgba(255,180,84,.08);
+  border-radius: 0 8px 8px 0;
+}
+.anim-msg.show { display: block; }
+
+button:disabled { opacity: .45; cursor: not-allowed; }
+button:disabled:hover { border-color: var(--line); background: var(--panel2); }
+
+.three {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  padding: 12px 13px;
+}
+.three:empty { display: none; }
+.three-h { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; line-height: 1.5; }
+.tr-row {
+  display: grid;
+  grid-template-columns: 42px 1fr 64px;
+  grid-template-areas: "sym by val" "eq eq eq";
+  gap: 2px 8px; align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(30,48,73,.8);
+  font-size: 12.5px;
+}
+.tr-row .sym { grid-area: sym; }
+.tr-row .by  { grid-area: by; }
+.tr-row .eq  { grid-area: eq; }
+.tr-row b    { grid-area: val; }
+.tr-row:last-of-type { border-bottom: 0; }
+.tr-row .sym { color: var(--chord); font-weight: 650; font-size: 13px; }
+.tr-row .by { color: var(--muted); }
+.tr-row .eq { color: #7fa8c8; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; margin-top: 1px; }
+.tr-row b { font-family: var(--mono); color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.three-f { margin-top: 9px; font-size: 12px; color: var(--muted); line-height: 1.65; }
+.three-f b { color: var(--xi); }
+
+
+/* ---------- 顶部课堂路线导航 ---------- */
+.route{
+  display:flex;align-items:center;gap:10px;
+  margin-top:7px;min-width:0;
+}
+.route-kicker{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--faint);
+  white-space:nowrap;padding-right:10px;border-right:1px solid var(--line);
+}
+.steps{
+  display:flex;align-items:center;gap:6px;list-style:none;
+  margin:0;padding:2px 0;flex:1;min-width:0;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+}
+.steps::-webkit-scrollbar{height:5px}
+.steps::-webkit-scrollbar-thumb{background:#22364f;border-radius:3px}
+.steps::-webkit-scrollbar-track{background:transparent}
+
+.step{
+  display:flex;align-items:baseline;gap:7px;flex:0 0 auto;
+  background:transparent;border:0;border-bottom:1px solid transparent;
+  color:var(--muted);border-radius:0;
+  padding:2px 2px 4px;font-size:12.5px;line-height:1.5;
+  cursor:pointer;white-space:nowrap;transition:color .15s,border-color .15s;font-family:inherit;
+}
+.step .n{
+  font-family:var(--mono);color:var(--faint);font-size:11px;
+  font-variant-numeric:tabular-nums;transition:color .15s;
+}
+.step:hover{color:var(--text)}
+.step.visited{color:var(--text)}
+.step.visited .n{color:var(--muted)}
+.step.active{color:var(--text);border-bottom-color:var(--text)}
+.step.active .n{color:var(--text)}
+.route-now{
+  font-family:var(--mono);font-size:11px;color:var(--faint);white-space:nowrap;
+  padding-left:4px;
+}
+.route.is-free .route-now{color:#ffb454}
+
+@media (max-width:900px){
+  .route-kicker{display:none}
+  .route-now{display:none}
+}
+body.stage .step{font-size:13px;padding:4px 13px 4px 5px}
+body.stage .step .n{width:19px;height:19px}
+body.stage .route-kicker{font-size:11.5px}
+
+/* ---------- 版本标签 ---------- */
+.ver{
+  font-family:var(--mono);font-size:10px;color:var(--faint);border:1px solid var(--line);
+  border-radius:2px;padding:0 6px;letter-spacing:.02em;
+  font-variant-numeric:tabular-nums;align-self:center;
+}
+
+/* ================= 首页 · 探索引导 ================= */
+body.home-on .route,
+body.home-on .tabs { display: none; }
+body.home-on main > .tab { display: none; }
+#home { display: none; }
+body.home-on #home { display: block; }
+
+.home-wrap { max-width: 1080px; margin: 0 auto; padding: 30px 4px 46px; }
+
+.hero { max-width: 840px; }
+.hero-kicker { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; color: var(--faint); }
+.hero h2 {
+  font-family: var(--serif);
+  font-size: 42px; line-height: 1.2; margin: 14px 0 12px; letter-spacing: .01em;
+  font-weight: 600; color: var(--text);
+}
+.hero-sub { color: var(--muted); font-size: 15px; margin: 0 0 22px; }
+.hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+button.big { padding: 11px 22px; font-size: 14.5px; }
+.hero-hint { margin-top: 16px; font-size: 12px; color: var(--faint); }
+
+.qgrid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 1px; list-style: none; margin: 30px 0 0; padding: 0;
+  background: var(--line-soft);
+  border: 1px solid var(--line); border-radius: var(--r); overflow: hidden;
+}
+.qcard {
+  position: relative; cursor: pointer;
+  background: var(--bg);
+  border: 0; border-radius: 0;
+  padding: 18px 20px 8px; transition: background-color .15s;
+  display: flex; flex-direction: column; min-width: 0;
+}
+.qcard::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px;
+  background: transparent; transition: background-color .15s;
+}
+.qcard:hover, .qcard:focus-visible { background: var(--panel); outline: none; }
+.qcard:hover::before, .qcard:focus-visible::before { background: var(--text); }
+.qtop { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.qn { font-family: var(--mono); font-size: 11.5px; letter-spacing: .04em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.qcase { font-family: var(--mono); font-size: 10.5px; color: var(--faint); white-space: nowrap; }
+.qcard h3 { margin: 9px 0 6px; font-family: var(--serif); font-size: 16.5px; line-height: 1.45; font-weight: 600; color: var(--text); }
+.qcard p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+.ico { margin-top: auto; padding-top: 10px; }
+.ico svg {
+  width: 100%; height: 44px; fill: none;
+  stroke: rgba(233,230,221,.5); stroke-width: 1.3;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.ico .dash { stroke-dasharray: 4 4; opacity: .5; }
+.ico .dot { fill: var(--xi); stroke: none; }
+.ico .hollow { fill: var(--bg); stroke: rgba(233,230,221,.6); }
+.ico .ok { stroke: var(--ok); }
+
+.adv {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  margin-top: 14px; padding: 14px 16px; border-radius: var(--r);
+  border: 1px dashed var(--line);
+  background: transparent;
+  color: var(--text); font-family: inherit; cursor: pointer; transition: .18s;
+}
+.adv:hover { border-color: var(--muted); background: rgba(233,230,221,.04); }
+.adv-tag {
+  flex: 0 0 auto; font-size: 10.5px; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 2px; padding: 1px 8px;
+  font-family: var(--mono); letter-spacing: .04em;
+}
+.adv-title { font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+.adv-sub { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.adv-arrow { margin-left: auto; color: var(--muted); font-size: 15px; }
+
+@media (max-width: 980px) {
+  .hero h2 { font-size: 30px; }
+  .qgrid { grid-template-columns: repeat(2, 1fr); }
+  .adv-sub { display: none; }
+}
+@media (max-width: 640px) {
+  .qgrid { grid-template-columns: 1fr; }
+  .hero h2 { font-size: 26px; }
+  .adv-title { white-space: normal; }
+}
+body.stage .hero h2 { font-size: 44px; }
+body.stage .qcard h3 { font-size: 16.5px; }
+
+/* 首页页脚提示 */
+.foot-home { display: none; }
+body.home-on .foot-home { display: inline; }
+body.home-on footer .keys { display: none; }
+
+
+/* ================= 浅色主题（data-theme="light"） ================= */
+[data-theme="light"]{
+  --bg:#f4f3ee; --panel:#fbfaf6; --panel2:#f7f6f1; --line:#dedbd2; --line-soft:#e8e5dc;
+  --text:#1b1c1e; --muted:#5f6165; --faint:#74767a;
+
+  --accent:#1f6f9e; --chord:#a4761f; --tan:#b0393c; --xi:#1f7a5c; --aux:#6a52b0;
+  --ok:#1c7a55; --bad:#a83a35; --warn:#8a5b00;
+
+  --plot-bg:#fffefb; --plot-grid:#eae7de; --plot-grid-strong:#d3cfc2;
+  --plot-text:#6b6d72; --hud-bg:rgba(251,250,246,.92);
+}
+
+[data-theme="light"] body{
+  background:
+    radial-gradient(900px 480px at 12% -8%, #e2eefb 0%, rgba(238,244,250,0) 62%),
+    radial-gradient(700px 420px at 92% 4%, #e8f6f2 0%, rgba(238,244,250,0) 60%),
+    var(--bg);
+}
+[data-theme="light"] header{
+  border-bottom-color:var(--line);
+}
+[data-theme="light"] .canvas-card{ border-color:var(--line); }
+[data-theme="light"] .tabs button:hover{ color:var(--text); }
+[data-theme="light"] .tabs button.active{ color:var(--text); border-bottom-color:var(--text); }
+
+
+[data-theme="light"] .ico svg{ stroke:rgba(27,28,30,.5); }
+[data-theme="light"] .ico .hollow{ fill:#fbfaf6; stroke:rgba(27,28,30,.6); }
+[data-theme="light"] .qcard{ background:#fbfaf6; }
+[data-theme="light"] .qcard:hover, [data-theme="light"] .qcard:focus-visible{ background:#f2f1ea; }
+[data-theme="light"] .hero h2{ color:var(--text); }
+[data-theme="light"] .canvas-card{ background:#fbfaf6; }
+[data-theme="light"] .adv{
+  border-color:rgba(122,91,208,.4);
+  background:linear-gradient(90deg,rgba(122,91,208,.08),rgba(255,255,255,.7));
+}
+
+[data-theme="light"] .verdict.good{ background:#eefaf4; border-color:#a9e2c6; color:#0b6b45; }
+[data-theme="light"] .verdict.bad{ background:#fdf2f3; border-color:#f1c2c8; color:#9c2231; }
+[data-theme="light"] .verdict.warn{ background:#fff8ec; border-color:#eed3a6; color:#8a5b00; }
+[data-theme="light"] .chk-line.ok{ color:#0e8f60; }
+[data-theme="light"] .chk-line.warn{ color:#a86a00; }
+[data-theme="light"] .chk-line.err{ color:#c02f42; }
+
+[data-theme="light"] .card .say{ background:#fdf3f4; color:#a3232f; }
+[data-theme="light"] .card h3{ color:#8a5b00; }
+[data-theme="light"] .card .why{ color:#0a6da6; }
+[data-theme="light"] .tag.ok{ background:#e6f7ef; color:#0e7a4f; }
+[data-theme="light"] .tag.bad{ background:#fdeef0; color:#b8283b; }
+
+[data-theme="light"] .anim-msg{
+  color:#8a5b00; border-left-color:rgba(168,106,0,.6);
+  background:#fff8ec;
+}
+[data-theme="light"] .three .tr-row{ border-bottom-color:#e6eef7; }
+[data-theme="light"] .three .eq{ color:#4a6b86; }
+[data-theme="light"] .note{ border-left-color:var(--accent); }
+[data-theme="light"] .steps::-webkit-scrollbar-thumb{ background:#cddceb; }
+[data-theme="light"] footer{ color:#6a8299; border-top-color:#e2ebf4; }
+[data-theme="light"] footer .credit{ color:#7d93a8; }
+[data-theme="light"] .legend .hint{ color:#7d93a8; }
+[data-theme="light"] .hero-hint{ color:#7d93a8; }
+[data-theme="light"] .qcase{ color:#7d93a8; }
+[data-theme="light"] .blk.mini-note{ opacity:.85; }
+[data-theme="light"] table.vt th{ background:#f2f7fc; }
+[data-theme="light"] table.vt tbody tr:hover{ background:#f4f9ff; }
+[data-theme="light"] .caveat{ background:#f2f7fc; }
+[data-theme="light"] button:hover{ background:#f4f9ff; border-color:#b6d0e8; }
+[data-theme="light"] button.primary{ background:transparent; border-color:var(--line); color:var(--text); }
+[data-theme="light"] button.primary:hover{ background:rgba(27,28,30,.05); border-color:var(--text); }
+[data-theme="light"] #startExplore{ background:var(--text); border-color:var(--text); color:#fbfaf6; }
+
+/* ---------- 主题切换按钮 ---------- */
+.theme-btn{ min-width:88px; font-size:12.5px; justify-content:center; display:inline-flex; align-items:center; gap:5px; }
+[data-theme="light"] .theme-btn{ background:#fff; }
+
+/* ---------- 返回首页 ---------- */
+.home-btn{ font-size:12.5px; padding:7px 13px; }
+body.home-on .home-btn{ display:none; }
+#brandHome{ cursor:pointer; }
+#brandHome:hover{ color:#cfe9ff; }
+[data-theme="light"] #brandHome:hover{ color:#0a5c92; }
+
+
+/* ---------- 焦点与动效克制 ---------- */
+:focus-visible{ outline:1px solid var(--text); outline-offset:2px; }
+.qcard:focus-visible, .step:focus-visible, .tabs button:focus-visible{ outline-offset:3px; }
+@media (prefers-reduced-motion: reduce){
+  *{ transition-duration:.01ms !important; animation-duration:.01ms !important; }
+}
+
+/* ================= 手机 / 平板 ================= */
+*{ -webkit-tap-highlight-color: transparent; }
+html{ -webkit-text-size-adjust:100%; }
+button, .tabs button, .step, .qcard{ touch-action: manipulation; }
+.vt-wrap{ overflow-x:auto; -webkit-overflow-scrolling:touch; }
+
+@media (max-width: 760px){
+  header{ padding:8px 14px 0; }
+  .head-row{ gap:8px; flex-wrap:nowrap; }
+  .brand{ gap:6px; min-width:0; }
+  .brand h1{ font-size:16px; white-space:nowrap; }
+  .ver{ display:none; }
+  .sub{ display:none; }                    /* 副标题在手机上只占高度 */
+  .head-row .ghost{
+    font-size:12px; padding:6px 9px; min-height:34px;
+    white-space:nowrap; flex:0 0 auto;
+  }
+  #bigscreen{ display:none; }              /* 投影模式在手机上无意义 */
+  .route{ margin-top:5px; }
+  .route-kicker{ display:none; }
+  .steps{ gap:12px; }
+  .step{ font-size:12px; padding:3px 2px 6px; }
+
+  .tabs{
+    gap:16px; margin-top:4px; flex-wrap:nowrap;
+    overflow-x:auto; scrollbar-width:none;
+  }
+  .tabs::-webkit-scrollbar{ display:none; }
+  .tabs button{ white-space:nowrap; font-size:13px; padding:8px 0 9px; }
+
+  main{ padding:10px 12px 6px; }
+  .workspace{ gap:14px; }
+  #cvMain{ height:min(46vh,340px); }
+  #cvAux{ height:124px; }
+  #cvCauchy{ height:min(50vh,380px); }
+  .panel{ border-left:0; padding-left:0; }
+
+  /* 表单：≥16px 才不会触发 iOS 聚焦缩放 */
+  input, select{ font-size:16px; min-height:42px; }
+  button{ min-height:38px; font-size:13.5px; }
+  .block{ padding:14px 0 12px; }
+  .lbl{ margin-bottom:9px; }
+
+  .hero{ max-width:100%; }
+  .hero h2{ font-size:30px; margin:10px 0 8px; }
+  .hero-sub{ font-size:13.5px; }
+  .hero-hint{ font-size:11.5px; }
+  .qgrid{ margin-top:20px; }
+  button.big{ padding:12px 18px; font-size:14px; }
+
+  .legend{ gap:10px 12px; font-size:11.5px; }
+  footer{ display:none; }                  /* 键盘快捷键在手机上无意义 */
+
+  .card{ padding:14px 14px; }
+  .card h3{ font-size:14.5px; }
+  table.vt{ font-size:11.5px; min-width:560px; }
+  #cvThree .tr-row{ font-size:12px; }
+}
+
+@media (pointer: coarse){
+  button{ min-height:42px; padding:10px 14px; }
+  .step{ padding:6px 2px 7px; }
+  .qcard{ padding:16px 16px 8px; }
+}
+
+/* 横屏手机：把图压短，让控制栏露出来 */
+@media (max-height: 480px) and (orientation: landscape){
+  #cvMain{ height:min(62vh,300px); }
+  #cvAux{ display:none; }
+  .hero{ display:none; }
+}
+
+.scroll-hint{ display:none; }
+@media (max-width:760px){
+  .scroll-hint{ display:block; font-size:11px; color:var(--faint); padding:7px 2px 0; }
+  .legend .hint{ display:none; }          /* 手机上没有空格键 */
+  .qgrid .ico svg{ height:52px; }
+}
+
+/* ---------- 未运行 JS 时的提示（iOS 文件预览、部分阅读器） ---------- */
+.nojs{
+  position:fixed;left:0;right:0;top:0;z-index:9999;
+  display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;
+  padding:12px 18px;font-size:13px;line-height:1.6;
+  background:#3a2d12;color:#f3e2be;border-bottom:1px solid #6b5322;
+}
+.nojs b{ font-size:13.5px; }
+@media (max-width:760px){ .nojs{ font-size:12.5px; padding:10px 14px; } }
+
+</style>
+</head>
+<body class="home-on">
+
+<noscript>
+  <div class="nojs">
+    <b>当前环境没有运行 JavaScript</b>
+    <span>页面能显示、但按钮和图表不会有反应。多半是在「文件」App 里点了预览（Quick Look 只画静态画面）。请改用 Safari 打开，或访问在线链接；电脑上双击 index.html 一般没这个问题。</span>
+  </div>
+</noscript>
+
+<header>
+  <div class="head-row">
+    <div class="brand">
+      <h1 id="brandHome" title="返回首页">中值定理剧场</h1>
+      <span class="ver" id="appVer" title="版本号：改版时同步更新文件名">v1.2</span>
+      <span class="sub">Rolle、Lagrange、Cauchy　—　拖动端点，看平行切线</span>
+    </div>
+    <button id="homeBtn" class="ghost home-btn" title="返回首页 (Esc)">← 首页</button>
+    <button id="themeBtn" class="ghost theme-btn" title="切换深浅色 (T)" aria-label="切换深浅色">切到浅色</button>
+    <button id="bigscreen" class="ghost" title="投影模式 (F)">投影模式 F</button>
+  </div>
+
+  <div class="route" id="route">
+    <span class="route-kicker">课堂路线</span>
+    <ol class="steps" id="steps"></ol>
+    <span class="route-now" id="routeNow">第 1 步</span>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="stage" class="active">① 中值剧场</button>
+    <button data-tab="cauchy">② Cauchy 统一</button>
+    <button data-tab="err">③ 反例 · 纠错</button>
+    <button data-tab="verify">④ 验算台</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============ 首页 · 探索引导 ============ -->
+<section id="home">
+  <div class="home-wrap">
+    <div class="hero">
+      <div class="hero-kicker">《工科数学分析》· 数智实践大作业 A2</div>
+      <h2>中值定理探索之旅</h2>
+      <p class="hero-sub">从现象到条件 —— 六个问题，走完 Rolle · Lagrange · Cauchy</p>
+      <div class="hero-actions">
+        <button id="startExplore" class="primary big">开始探索</button>
+        <button id="resumeLast" class="ghost big" hidden>继续上次位置</button>
+        <button id="skipHome" class="ghost big">进入全部功能</button>
+      </div>
+      <div class="hero-hint">建议按 01 → 06 的顺序点；每张卡片会自动切到对应页面并载入案例</div>
+    </div>
+
+    <ol class="qgrid">
+      <li class="qcard" data-step="1" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">01</span><span class="qcase">抛物线 x²</span></div>
+        <h3>中值点是怎样产生的？</h3>
+        <p>从一条弦出发，看平行切线怎样被"逼"出来。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><path d="M8,42 Q50,-12 92,26"/><path d="M7,42 L93,26" class="dash"/><path d="M36,21 L64,14.5"/><circle cx="50" cy="15.5" r="2.6" class="dot"/></svg></div>
+      </li>
+      <li class="qcard" data-step="2" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">02</span><span class="qcase">x³ − 3x</span></div>
+        <h3>中值点只有一个吗？</h3>
+        <p>同一条弦，可能同时有两条平行切线。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><path d="M8,32 C24,4 38,44 54,26 S82,8 92,28"/><path d="M6,32 L94,32" class="dash"/><circle cx="30" cy="13" r="2.8" class="dot"/><circle cx="76" cy="16" r="2.8" class="dot"/><path d="M20,13 L40,13"/><path d="M66,16 L86,16"/></svg></div>
+      </li>
+      <li class="qcard" data-step="3" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">03</span><span class="qcase">x·e^(−kx)</span></div>
+        <h3>换一条曲线，规律还成立吗？</h3>
+        <p>多项式之外：指数、幂指混合，定理照样管用。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><path d="M6,26 Q16,4 26,26 Q36,46 46,26 Q56,4 66,26 Q76,46 86,26 Q92,15 96,20"/></svg></div>
+      </li>
+      <li class="qcard" data-step="4" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">04</span><span class="qcase">端点跳变</span></div>
+        <h3>如果函数不连续，会怎样？</h3>
+        <p>端点跳一下，弦与导数就彻底脱节。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><path d="M8,36 H50 V12 H92"/><circle cx="50" cy="36" r="3" class="hollow"/><circle cx="50" cy="12" r="3" class="dot"/></svg></div>
+      </li>
+      <li class="qcard" data-step="5" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">05</span><span class="qcase">|x|</span></div>
+        <h3>如果函数不可导，会怎样？</h3>
+        <p>尖点处没有切线，ξ 当场消失。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><path d="M8,12 L50,38 L92,12"/><path d="M50,8 V44" class="dash"/><circle cx="50" cy="38" r="3" class="dot"/></svg></div>
+      </li>
+      <li class="qcard" data-step="6" tabindex="0" role="button">
+        <div class="qtop"><span class="qn">06</span><span class="qcase">验算台</span></div>
+        <h3>计算结果能否验证我们的猜想？</h3>
+        <p>把每条结论都交给数值算一遍。</p>
+        <div class="ico"><svg viewBox="0 0 100 48" aria-hidden="true"><rect x="10" y="8" width="80" height="32" rx="5"/><path d="M10,20 H90 M38,8 V40"/><path d="M52,26 L60,33 L74,20" class="ok"/></svg></div>
+      </li>
+    </ol>
+
+    <button class="adv" id="goCauchy">
+      <span class="adv-tag">进阶</span>
+      <span class="adv-title">统一视角：三个定理其实是同一条曲线</span>
+      <span class="adv-sub">参数曲线 (g(t), f(t)) 上，弦与切线平行 —— Cauchy 只是换了个坐标系</span>
+      <span class="adv-arrow">→</span>
+    </button>
+  </div>
+</section>
+
+
+<!-- ============ ① 中值剧场 ============ -->
+<section class="tab show" id="tab-stage">
+  <div class="workspace">
+    <div class="canvas-col">
+      <div class="canvas-card">
+        <canvas id="cvMain"></canvas>
+      </div>
+      <div class="canvas-card aux" id="auxBox">
+        <div class="aux-cap">辅助函数 F(x) = f(x) − f(a) − s·(x−a)：F(a) = F(b) = 0，对 F 用 Rolle 得某点 F′ = 0，即 f′(ξ) = s</div>
+        <canvas id="cvAux"></canvas>
+      </div>
+      <div class="legend">
+        <span><i class="sw f"></i>f(x)</span>
+        <span><i class="sw chord"></i>弦 AB</span>
+        <span><i class="sw tan"></i>ξ 处切线 / 平行尺</span>
+        <span><i class="sw xi"></i>ξ 位置</span>
+        <span class="hint">直接拖动图上的橙色端点 a、b；空格重放平行尺</span>
+      </div>
+    </div>
+
+    <aside class="panel">
+      <div class="block">
+        <label class="lbl">函数（含 4 个反例）</label>
+        <select id="preset"></select>
+        <div id="paramBox"></div>
+        <div class="row">
+          <label class="mini">a <input id="inA" type="number" step="0.1"></label>
+          <label class="mini">b <input id="inB" type="number" step="0.1"></label>
+          <button id="btnReset" class="ghost small">重置 R</button>
+        </div>
+      </div>
+
+      <div class="block">
+        <label class="lbl">自定义 f(x)</label>
+        <div class="row tight">
+          <input id="custom" placeholder="例如 x^3-3x 或 sin(2x)" spellcheck="false">
+          <button id="applyCustom" class="primary small">载入</button>
+        </div>
+        <div class="err" id="exprErr"></div>
+      </div>
+
+      <div class="block readout">
+        <div class="kv"><span>弦斜率 s</span><b id="roS">—</b></div>
+        <div class="kv"><span>ξ</span><b id="roXi">—</b></div>
+        <div class="kv"><span>|f′(ξ) − s|</span><b id="roRes">—</b></div>
+      </div>
+
+      <div class="block">
+        <div class="row wrap">
+          <button id="btnAnim" class="primary">▶ 平行尺平移（空格）</button>
+          <label class="chk"><input type="checkbox" id="chkAux" checked> 辅助函数 F</label>
+          <label class="chk"><input type="checkbox" id="chkProbe"> 试探 ξ</label>
+        </div>
+        <div id="animMsg" class="anim-msg"></div>
+      </div>
+
+      <div id="verdict" class="verdict">—</div>
+      <div id="checks" class="checks"></div>
+      <div class="note" id="presetNote"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ ② Cauchy 统一 ============ -->
+<section class="tab" id="tab-cauchy">
+  <div class="workspace">
+    <div class="canvas-col">
+      <div class="canvas-card">
+        <canvas id="cvCauchy"></canvas>
+      </div>
+      <div class="legend">
+        <span><i class="sw f"></i>参数曲线 (g(t), f(t))</span>
+        <span><i class="sw chord"></i>弦 AB</span>
+        <span><i class="sw tan"></i>ξ 处切线（与弦平行）</span>
+      </div>
+    </div>
+    <aside class="panel">
+      <div class="block">
+        <div class="note tight">
+          把 (g(t), f(t)) 看成平面曲线，Cauchy 定理就是说：<b>弦 AB 与某点切线平行</b>。
+          这里横轴是 g(t)、纵轴是 f(t)，与上一页是同一个几何事实。
+        </div>
+      </div>
+      <div class="block">
+        <label class="lbl">g(x)</label>
+        <div class="row tight">
+          <input id="gExpr" value="x^3" spellcheck="false">
+          <button id="gApply" class="primary small">应用</button>
+        </div>
+        <div class="err" id="gErr"></div>
+        <div class="row">
+          <label class="mini">a <input id="cvA" type="number" step="0.1" value="1"></label>
+          <label class="mini">b <input id="cvB" type="number" step="0.1" value="2"></label>
+        </div>
+        <div class="hint">f(x) 沿用「中值剧场」里选中的函数。</div>
+      </div>
+      <div class="block readout">
+        <div class="kv"><span>弦斜率 Δf/Δg</span><b id="cvSlope">—</b></div>
+        <div class="kv col"><span>ξ 处 f′/g′</span><b id="cvLocal">—</b></div>
+      </div>
+      <div id="cvVerdict" class="verdict">—</div>
+      <div id="cvThree" class="three"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ============ ③ 反例 · 纠错 ============ -->
+<section class="tab" id="tab-err">
+  <div class="narrow">
+    <p class="lead">
+      这一页直接对应任务书附录二《AI 纠错记录表》。每条都是"AI 这么说过 → 我们怎么发现 → 正确的是什么"，
+      点按钮即可现场调出反例。答辩被抽题时，从这里随便挑一条讲，比背定义有效。
+    </p>
+
+    <article class="card">
+      <h3>错误 1　「中值定理里的 ξ 是唯一的」</h3>
+      <p class="say">AI 原话：满足 f′(ξ) = [f(b)−f(a)]/(b−a) 的点 ξ 唯一确定。</p>
+      <p>定理只保证<b>存在</b>。唯一性需要额外条件（例如 f′ 在 (a,b) 上严格单调）。</p>
+      <p class="why">怎么发现的：画 x³−3x 时，程序解出两个 ξ；换成 sin x 在 [0,2π] 上又有两个。</p>
+      <div class="row"><button class="primary small" data-load="cubic">载入 x³−3x（两个 ξ）</button>
+        <button class="ghost small" data-load="sin">载入 sin x</button></div>
+      <p class="ref">依据：教材 3.1 节 Rolle / Lagrange 定理的表述（只断言存在 ξ∈(a,b)）。</p>
+    </article>
+
+    <article class="card">
+      <h3>错误 2　「用中值定理可以算出 ξ 的具体位置」</h3>
+      <p class="say">AI 原话：先求弦斜率，再解 f′(x)=s 即可得到中点 ξ。</p>
+      <p>这是把"存在性定理"当成了"求根公式"。x² 时 ξ=b/2 只是碰巧能解；换成 x·e^(−x) 就只能数值逼近。</p>
+      <p class="why">怎么发现的：我们试着让程序"报出 ξ 的解析式"，发现只有极少数函数能写出来。</p>
+      <div class="row"><button class="primary small" data-load="expmix">载入 x·e^(−x)</button></div>
+      <p class="ref">依据：定理的证明是构造辅助函数 + Rolle，全程不产生 ξ 的表达式。</p>
+    </article>
+
+    <article class="card">
+      <h3>错误 3　「Rolle 定理要求 f 在闭区间 [a,b] 上可导」</h3>
+      <p class="say">AI 原话：条件为 f 在 [a,b] 上连续且可导。</p>
+      <p>正确条件：<b>[a,b] 上连续</b> + <b>(a,b) 内可导</b>。端点不可导不影响结论。</p>
+      <p class="why">怎么发现的：√x 在 [0,1] 上端点 0 处切线竖直（不可导），但 ξ=1/4 照样存在。</p>
+      <div class="row"><button class="primary small" data-load="sqrt">载入 √x（端点不可导，结论仍成立）</button></div>
+      <p class="ref">依据：教材 3.1 节定理条件原文；另见"条件充分不必要"的讨论。</p>
+    </article>
+
+    <article class="card">
+      <h3>错误 4　「可导 ⇒ 连续，所以"闭区间连续"这个条件是多余的」</h3>
+      <p class="say">AI 原话：既然 f 在 (a,b) 可导，就已经连续了，闭区间连续条件可省。</p>
+      <p>可导只给出<b>开区间内部</b>的连续；两个端点要单独要求。端点跳变会让结论直接失效。</p>
+      <p class="why">怎么发现的：构造 f(x)=x (0≤x&lt;1)、f(1)=0，弦斜率 0 而 f′≡1，方程无解。</p>
+      <div class="row"><button class="primary small" data-load="jump">载入端点跳变反例</button></div>
+      <p class="ref">依据：教材 3.1 节定理条件；反例的关键是 f(1) 被单独改写。</p>
+    </article>
+
+    <article class="card">
+      <h3>错误 5　「Cauchy 定理 = 对 f、g 分别用 Lagrange 再相除」</h3>
+      <p class="say">AI 原话：由 Lagrange 得 f′(ξ)=Δf/Δx、g′(η)=Δg/Δx，两式相除即得。</p>
+      <p>两个 ξ、η <b>一般不是同一个点</b>，不能相除。必须对 F(x)=Δg·f(x) − Δf·g(x) 用 Rolle。
+        另外 g′≠0 这个条件 AI 经常漏掉。</p>
+      <p class="why">怎么发现的：在参数曲线页分别算出三个点后，位置明显不同（1.5000 / 1.5275 / 1.5556）。</p>
+      <div class="row"><button class="primary small" data-load="parabola" data-goto="cauchy">去 Cauchy 页看三个点（ξ_f / η_g / c）</button></div>
+      <p class="ref">依据：教材 3.1 节 Cauchy 中值定理的证明。</p>
+    </article>
+
+    <article class="card">
+      <h3>错误 6　「数值求导可以判断某点是否可导」（我们代码里的坑）</h3>
+      <p class="say">AI 生成的代码：用中心差分 (f(x+h)−f(x−h))/(2h) 求导，再解 f′(ξ)=s。</p>
+      <p>在 |x| 的尖点 x=0 处，中心差分给出 0 —— 于是 AI 的代码把"不可导的尖点"<b>验证成了</b>驻点，
+        得出"Rolle 定理成立"的错误结论。这正是"AI 做出来、我们验出来"的典型。</p>
+      <p class="why">怎么改的：同时算左导数与右导数，两者差得远就判为不可导点，不当作 ξ。</p>
+      <div class="row"><button class="primary small" data-load="abs">载入 |x|（尖点被判为不可导）</button>
+        <button class="ghost small" data-load="pow23">载入 |x|^(2/3)</button></div>
+      <p class="ref">依据：教材 2.1 节导数定义（左右导数存在且相等才可导）。</p>
+    </article>
+  </div>
+</section>
+
+<!-- ============ ④ 验算台 ============ -->
+<section class="tab" id="tab-verify">
+  <div class="narrow">
+    <p class="lead">
+      下表由程序<b>现场数值求解</b>生成：对每个预设解 f′(x)=s，列出找到的 ξ 与残差。
+      这一步是"验得对"的证据 —— 页面上的每条结论都能被复算，不是我们画上去的。
+    </p>
+    <div class="vt-wrap">
+    <table class="vt">
+      <thead>
+        <tr><th>函数 / 区间</th><th>弦斜率 s</th><th>ξ（✗ = 不可导点）</th><th>max|f′(ξ)−s|</th><th>判定</th></tr>
+      </thead>
+      <tbody id="verifyBody"></tbody>
+    </table>
+    </div>
+    <div class="scroll-hint">← 左右滑动查看完整表格 →</div>
+    <p class="caveat">
+      ⚠ 说明：以上均为<b>数值方法</b>（步长 1e-5 的中心差分 + 区间扫描 + 二分），用于教学演示与自检，
+      不构成严格证明。可导性判定用的是"左右导数之差"的启发式，极端函数可能误判 —— 这一点已如实写进作品说明。
+    </p>
+    <div class="row"><button class="primary small" id="btnRecompute" onclick="location.reload()">重新计算</button></div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <span class="foot-home">按 1–6 选择卡片 · Enter 从第 1 步开始 · F 投影模式</span>
+  <span class="keys">快捷键：← → 调 b　↑ ↓ 调 a　空格 播放平行尺　F 投影模式　R 重置　1–4 切换页面</span>
+  <span class="credit">数值演示，仅供教学；严格证明见教材 3.1 节。</span>
+</footer>
+
+<script>
+/* ===== src/math.js ===== */
+/* ============================================================
+ * math.js —— 表达式解析 + 数值分析（无任何外部依赖）
+ * 说明：全部是"数值"方法，用于教学演示与自检，不构成证明。
+ *       写进作品说明里时必须如实标注这一点。
+ * ============================================================ */
+(function (global) {
+  'use strict';
+
+  var FUNCS = {
+    sin: Math.sin, cos: Math.cos, tan: Math.tan,
+    asin: Math.asin, acos: Math.acos, atan: Math.atan,
+    sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh,
+    exp: Math.exp, ln: Math.log, log: Math.log, lg: Math.log10,
+    sqrt: Math.sqrt, abs: Math.abs, cbrt: Math.cbrt,
+    sign: Math.sign, floor: Math.floor, ceil: Math.ceil, round: Math.round
+  };
+  var CONSTS = { pi: Math.PI, e: Math.E, tau: 2 * Math.PI };
+
+  function fail(msg) { throw new Error(msg); }
+
+  /* ---------- 词法 ---------- */
+  function tokenize(src) {
+    var s = String(src), i = 0, out = [];
+    while (i < s.length) {
+      var ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[0-9.]/.test(ch)) {
+        var m = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(s.slice(i));
+        if (!m) fail('数字写错了');
+        out.push({ t: 'num', v: parseFloat(m[0]) });
+        i += m[0].length;
+        continue;
+      }
+      if (/[a-zA-Z]/.test(ch)) {
+        var n = /^[a-zA-Z]+\d*/.exec(s.slice(i))[0];
+        out.push({ t: 'name', v: n });
+        i += n.length;
+        continue;
+      }
+      if (s.slice(i, i + 2) === '**') { out.push({ t: 'op', v: '^' }); i += 2; continue; }
+      if ('+-*/^(),'.indexOf(ch) >= 0) { out.push({ t: 'op', v: ch }); i++; continue; }
+      fail('无法识别的字符「' + ch + '」');
+    }
+    return implicitMul(out);
+  }
+
+  /* 允许 2x、3sin(x)、(x+1)(x-1) 这类省略乘号写法 */
+  function implicitMul(tokens) {
+    var out = [], valueEnd = false;
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      var valueStart = tk.t === 'num' || tk.t === 'name' || (tk.t === 'op' && tk.v === '(');
+      if (valueEnd && valueStart) out.push({ t: 'op', v: '*' });
+      out.push(tk);
+      if (tk.t === 'num') valueEnd = true;
+      else if (tk.t === 'name') valueEnd = !FUNCS[tk.v.toLowerCase()]; // 函数名后面紧跟 ( ，不能补 *
+      else if (tk.t === 'op' && tk.v === ')') valueEnd = true;
+      else valueEnd = false;
+    }
+    return out;
+  }
+
+  /* ---------- 语法：调度场 -> 逆波兰 ---------- */
+  var PREC = { '+': 1, '-': 1, '*': 2, '/': 2, '^': 4, 'u-': 3 };
+
+  function toRPN(tokens) {
+    var out = [], ops = [], prev = null;
+    for (var i = 0; i < tokens.length; i++) {
+      var tk = tokens[i], next = tokens[i + 1];
+
+      if (tk.t === 'num') { out.push(tk); prev = 'v'; continue; }
+
+      if (tk.t === 'name') {
+        var name = tk.v.toLowerCase();
+        if (next && next.t === 'op' && next.v === '(') {
+          if (!FUNCS[name]) fail('不认识函数「' + tk.v + '」');
+          ops.push({ t: 'fn', v: name });
+          prev = 'f';
+        } else if (name === 'x') {
+          out.push({ t: 'var' });
+          prev = 'v';
+        } else if (Object.prototype.hasOwnProperty.call(CONSTS, name)) {
+          out.push({ t: 'num', v: CONSTS[name] });
+          prev = 'v';
+        } else {
+          fail('不认识符号「' + tk.v + '」（变量只有 x）');
+        }
+        continue;
+      }
+
+      var op = tk.v;
+      if (op === '(') { ops.push({ t: 'op', v: '(' }); prev = '('; continue; }
+      if (op === ')') {
+        while (ops.length && ops[ops.length - 1].v !== '(') out.push(ops.pop());
+        if (!ops.length) fail('括号不配对');
+        ops.pop();
+        if (ops.length && ops[ops.length - 1].t === 'fn') out.push(ops.pop());
+        prev = 'v';
+        continue;
+      }
+      if (op === '-' && (prev === null || prev === 'o' || prev === '(')) {
+        ops.push({ t: 'op', v: 'u-' });
+        prev = 'o';
+        continue;
+      }
+      if (op === '+' && (prev === null || prev === 'o' || prev === '(')) { prev = 'o'; continue; }
+
+      while (ops.length) {
+        var top = ops[ops.length - 1];
+        if (top.v === '(' || top.t === 'fn') break;
+        var p = PREC[top.v], q = PREC[op];
+        if (p > q || (p === q && op !== '^')) out.push(ops.pop());
+        else break;
+      }
+      ops.push({ t: 'op', v: op });
+      prev = 'o';
+    }
+    while (ops.length) {
+      var t = ops.pop();
+      if (t.v === '(') fail('括号不配对');
+      out.push(t);
+    }
+    return out;
+  }
+
+  function evalRPN(rpn, x) {
+    var st = [], i, tk, a, b;
+    for (i = 0; i < rpn.length; i++) {
+      tk = rpn[i];
+      if (tk.t === 'num') st.push(tk.v);
+      else if (tk.t === 'var') st.push(x);
+      else if (tk.t === 'fn') { a = st.pop(); st.push(FUNCS[tk.v](a)); }
+      else if (tk.v === 'u-') st.push(-st.pop());
+      else {
+        b = st.pop(); a = st.pop();
+        switch (tk.v) {
+          case '+': st.push(a + b); break;
+          case '-': st.push(a - b); break;
+          case '*': st.push(a * b); break;
+          case '/': st.push(a / b); break;
+          case '^': st.push(Math.pow(a, b)); break;
+          default: fail('算子错误');
+        }
+      }
+    }
+    if (st.length !== 1) fail('表达式不完整');
+    return st[0];
+  }
+
+  function compile(src) {
+    var rpn = toRPN(tokenize(src));
+    return {
+      src: String(src),
+      f: function (x) { return evalRPN(rpn, x); }
+    };
+  }
+
+  /* ---------- 数值微分 ---------- */
+  function hOf(x) { return 1e-5 * Math.max(1, Math.abs(x)); }
+
+  function deriv(f, x) {          // 中心差分（画图用，光滑点足够准）
+    var h = hOf(x);
+    return (f(x + h) - f(x - h)) / (2 * h);
+  }
+  function derivL(f, x) {         // 左导数
+    var h = hOf(x);
+    return (f(x) - f(x - h)) / h;
+  }
+  function derivR(f, x) {         // 右导数
+    var h = hOf(x);
+    return (f(x + h) - f(x)) / h;
+  }
+  /* 左右导数不一致 = 尖点/跳跃，这一点不可导 */
+  function kinkGap(f, x) {
+    var l = derivL(f, x), r = derivR(f, x);
+    if (!isFinite(l) || !isFinite(r)) return Infinity;
+    return Math.abs(l - r);
+  }
+
+  /* ---------- 求根：f'(x) - s = 0 ---------- */
+  function bisect(g, lo, hi) {
+    var flo = g(lo), fhi = g(hi), mid, fm, k;
+    if (!isFinite(flo) || !isFinite(fhi)) return 0.5 * (lo + hi);
+    for (k = 0; k < 90; k++) {
+      mid = 0.5 * (lo + hi);
+      fm = g(mid);
+      if (!isFinite(fm)) return mid;
+      if (flo * fm <= 0) { hi = mid; fhi = fm; } else { lo = mid; flo = fm; }
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  function findRoots(g, a, b, opts) {
+    opts = opts || {};
+    var samples = opts.samples || 1600;
+    var tol = opts.tol || 1e-7;
+    var span = b - a, roots = [], prev = null, i, x, y;
+
+    function push(x, how) {
+      if (!isFinite(x)) return;
+      for (var j = 0; j < roots.length; j++) if (Math.abs(roots[j].x - x) < span * 2e-4) return;
+      roots.push({ x: x, how: how });
+    }
+
+    for (i = 1; i < samples; i++) {
+      x = a + span * i / samples;
+      y = g(x);
+      if (!isFinite(y)) { prev = null; continue; }
+      if (Math.abs(y) <= tol) push(x, 'grid');
+      else if (prev && prev.y * y < 0) push(bisect(g, prev.x, x), 'bisect');
+      prev = { x: x, y: y };
+    }
+    roots.sort(function (p, q) { return p.x - q.x; });
+    return roots;
+  }
+
+  /* ---------- 条件"体检"（启发式，采样，不是证明） ---------- */
+  function checkConditions(f, a, b) {
+    var issues = [], span = b - a, i, x, v;
+
+    var badPts = 0;
+    for (i = 0; i <= 240; i++) {
+      v = f(a + span * i / 240);
+      if (!isFinite(v)) badPts++;
+    }
+    if (badPts) issues.push({ level: 'error', msg: '区间内有无定义点（采样 241 点，' + badPts + ' 处）—— 连"有定义"都不满足' });
+
+    // 端点单侧连续
+    [[a, 'a'], [b, 'b']].forEach(function (p) {
+      var x0 = p[0], nm = p[1], d = span * 1e-6, inside = x0 === a ? x0 + d : x0 - d;
+      var diff = Math.abs(f(x0) - f(inside));
+      if (!isFinite(diff)) return;
+      if (diff > 1e-3 * (1 + Math.abs(f(x0)))) {
+        issues.push({ level: 'error', msg: '端点 f(' + nm + ') 与内部极限相差约 ' + diff.toPrecision(3) + '，端点处不连续' });
+      }
+    });
+
+    // 孤立间断点（把某一点的值改掉那种）
+    for (i = 1; i < 240; i++) {
+      x = a + span * i / 240;
+      var d = span * 1e-5;
+      var avg = 0.5 * (f(x - d) + f(x + d));
+      if (!isFinite(avg) || !isFinite(f(x))) continue;
+      if (Math.abs(f(x) - avg) > 1e-3 * (1 + Math.abs(avg))) {
+        issues.push({ level: 'error', msg: 'x≈' + x.toFixed(3) + ' 处疑似孤立间断（孤立点值 ≠ 两侧极限）' });
+        break;
+      }
+    }
+
+    // 内点不可导
+    var kinks = [];
+    for (i = 1; i < 240; i++) {
+      x = a + span * i / 240;
+      var gap = kinkGap(f, x);
+      if (isFinite(gap) && gap > 0.15 * (1 + Math.abs(deriv(f, x)))) kinks.push(x);
+    }
+    if (kinks.length) {
+      issues.push({ level: 'warn', msg: 'x≈' + kinks.map(function (t) { return t.toFixed(3); }).join('、') + ' 处左右导数不相等（不可导点）' });
+    }
+    if (!issues.length) issues.push({ level: 'ok', msg: '采样范围内未发现间断或无定义点；内点可导（数值启发式）' });
+    return issues;
+  }
+
+  /* ---------- 小工具 ---------- */
+  function fmt(v, d) {
+    if (!isFinite(v)) return '—';
+    if (Math.abs(v) < 1e-12) v = 0;          // 浮点噪声当 0 显示
+    d = d == null ? 4 : d;
+    if (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-4 && v !== 0)) return v.toExponential(2);
+    return v.toFixed(d);
+  }
+
+  global.MVT_MATH = {
+    compile: compile,
+    deriv: deriv, derivL: derivL, derivR: derivR, kinkGap: kinkGap,
+    findRoots: findRoots, checkConditions: checkConditions, fmt: fmt
+  };
+})(window);
+
+</script>
+<script>
+/* ===== src/presets.js ===== */
+/* ============================================================
+ * presets.js —— 函数库与反例库
+ * 每个预设：{ id, label, expr, a, b, params[], f(x,p), note, tag }
+ * tag: 'demo' 正面例子 | 'counter' 反例（条件失效）
+ * ============================================================ */
+(function (global) {
+  'use strict';
+
+  var PRESETS = [
+    {
+      id: 'parabola',
+      label: '① 抛物线  x²　（入门：ξ 恒为中点）',
+      tag: 'demo',
+      expr: 'f(x) = x²',
+      a: 0, b: 2,
+      params: [],
+      f: function (x) { return x * x; },
+      note: '一般区间 [a,b] 上弦斜率 s=a+b，解 2x=s 得 ξ=(a+b)/2 —— 永远是中点（默认 a=0 时就是 b/2）。拖动端点，切线始终停在正中：这里"恰好能算出 ξ"，只是特例，定理本身并不给出 ξ 的表达式。'
+    },
+    {
+      id: 'cubic',
+      label: '② 三次多项式  x³ − 3x　（两个 ξ）',
+      tag: 'demo',
+      expr: 'f(x) = x³ − 3x',
+      a: -2, b: 2,
+      params: [],
+      f: function (x) { return x * x * x - 3 * x; },
+      note: 's=1，解 3x²−3=1 得 x=±2/√3≈±1.155，两个都在 (−2,2) 里。同一条弦有两条平行切线：ξ 不唯一，定理只保证"存在"。'
+    },
+    {
+      id: 'sin',
+      label: '③ 正弦  sin(x)　（Rolle：两端等高）',
+      tag: 'demo',
+      expr: 'f(x) = sin(x)',
+      a: 0, b: 6.283185307179586,
+      params: [{ key: 'k', label: '整数频率 k（1–3）', min: 1, max: 3, step: 1, value: 1 }],
+      f: function (x, p) { return Math.sin(p.k * x); },
+      note: 'k 取整数时 f(0)=0、f(2π)=sin(2πk)=0，两端等高，才是 Rolle 的情形：k=1 有 2 个水平切点，k=2 有 4 个，k=3 有 6 个（具体观察结果，定理只保证至少一个）。若 k 取非整数，f(2π)≠0，就不再是 Rolle 定理的案例 —— 参数范围写错很容易犯，我们把 k 限定为整数。拖动 a、b 之后两端不再等高，页面算的就是一般的 Lagrange 情形（两切线仍与弦平行）。'
+    },
+    {
+      id: 'expmix',
+      label: '④ 指数混合  x·e^(−kx)　（非多项式）',
+      tag: 'demo',
+      expr: 'f(x) = x·e^(−kx)',
+      a: 0, b: 3,
+      params: [{ key: 'k', label: '衰减 k', min: 0.3, max: 3, step: 0.1, value: 1 }],
+      f: function (x, p) { return x * Math.exp(-p.k * x); },
+      note: 'f′(x)=e^(−kx)(1−kx)。弦斜率 s=f(b)/b=e^(−kb)>0，而极大点 1/k 右侧 f′<0，所以 f′(x)=s 的解只可能在 1/k 左侧：ξ 永远不会"越过山顶"，b 增大时 ξ 从左侧逼近 1/k。（上一版说明写成"越过极大点"，是错的，已改正。）'
+    },
+    {
+      id: 'abs',
+      label: '⑤ 反例 |x|　（尖点：Rolle 失效）',
+      tag: 'counter',
+      expr: 'f(x) = |x|',
+      a: -1, b: 1,
+      params: [],
+      f: function (x) { return Math.abs(x); },
+      note: '连续 ✔　两端等高 ✔　但 x=0 处不可导 ✘。弦是水平的（s=0），而 f′ 只在 ±1 之间取值，永远取不到 0 —— 结论失效。这就是"开区间可导"不能省的现场证据。页面判定：候选点 ξ=0 处左导 −1、右导 +1，判为不可导点，不算中值点。'
+    },
+    {
+      id: 'pow23',
+      label: '⑥ 反例 x^(2/3)　（竖直切线）',
+      tag: 'counter',
+      expr: 'f(x) = |x|^(2/3) = x^(2/3)',
+      a: -1, b: 1,
+      params: [],
+      f: function (x) { return Math.pow(Math.abs(x), 2 / 3); },
+      note: '连续 ✔，除 0 点外可导 ✔，但 x=0 处切线竖直（导数趋于无穷）。弦水平，却找不到水平切线。注意它和 ⑤ 的区别：⑤ 是导数不存在，⑥ 是导数无界。'
+    },
+    {
+      id: 'jump',
+      label: '⑦ 反例 端点跳变　（闭区间连续不可省）',
+      tag: 'counter',
+      expr: 'f(x)=x (0≤x<1)，f(1)=0',
+      a: 0, b: 1,
+      params: [],
+      f: function (x) { return x < 1 ? x : 0; },
+      openAt: 1,   /* 断点：绘图时画空心点，不连线 */
+      note: '在 [0,1) 上完全光滑、f′≡1，但 f(1) 被改成 0，端点不连续。弦斜率 s=(0−0)/1=0，而 f′≡1，无解。结论失效——"闭区间上连续"不是客套话。'
+    },
+    {
+      id: 'sqrt',
+      label: '⑧ 条件辨析 √x（端点不可导，结论仍成立）',
+      tag: 'nuance',
+      expr: 'f(x) = √x',
+      a: 0, b: 1,
+      params: [],
+      f: function (x) { return x < 0 ? NaN : Math.sqrt(x); },
+      note: '端点 0 处不可导（切线竖直），但定理只要求"开区间 (a,b) 内可导"。s=1，解 1/(2√x)=1 得 ξ=1/4 ∈(0,1)，结论照样成立。它说明条件"充分不必要"：条件不满足 ≠ 结论一定不成立。注意：<b>它不是反例</b>，本页归入"条件辨析"，答辩时别说成"反例"。'
+    },
+    {
+      id: 'custom',
+      label: '⑨ 自定义 f(x)（自己输入）',
+      tag: 'custom',
+      expr: 'f(x) = ?',
+      a: 0, b: 2,
+      params: [],
+      f: function (x) { return x * x; },
+      note: '支持 + − * / ^、括号、sin cos tan exp ln log sqrt abs、常数 pi e，可省略乘号（2x、3sin(x)）。答辩时可以让老师现场报一个函数，比预制演示更有说服力。'
+    }
+  ];
+
+  function byId(id) {
+    for (var i = 0; i < PRESETS.length; i++) if (PRESETS[i].id === id) return PRESETS[i];
+    return PRESETS[0];
+  }
+
+  global.MVT_PRESETS = PRESETS;
+  global.MVT_BYID = byId;
+})(window);
+
+</script>
+<script>
+/* ===== src/plot.js ===== */
+/* ============================================================
+ * plot.js —— 极小 Canvas 2D 绘图器（世界坐标 -> 屏幕坐标）
+ * 只提供原语：网格、曲线、线段、点、标注。业务在 app.js。
+ * ============================================================ */
+(function (global) {
+  'use strict';
+
+  function cssVar(name, fallback) {
+    try {
+      var v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return v || fallback;
+    } catch (e) { return fallback; }
+  }
+
+  /* 配色全部来自 CSS 变量：切主题时调 refreshTheme() 重新读一遍 */
+  var THEME = {
+    bg: '', grid: '', gridStrong: '', text: '', curve: '',
+    chord: '', tangent: '', xi: '', aux: '', ok: '', bad: '', hud: ''
+  };
+
+  function readTheme() {
+    THEME.bg         = cssVar('--plot-bg', '#0a111d');
+    THEME.grid       = cssVar('--plot-grid', '#1b2a3f');
+    THEME.gridStrong = cssVar('--plot-grid-strong', '#26405c');
+    THEME.text       = cssVar('--plot-text', '#93a8c0');
+    THEME.curve      = cssVar('--accent', '#5ac8fa');
+    THEME.chord      = cssVar('--chord', '#ffcf5c');
+    THEME.tangent    = cssVar('--tan', '#ff6b8a');
+    THEME.xi         = cssVar('--xi', '#7ef2c4');
+    THEME.aux        = cssVar('--aux', '#a78bfa');
+    THEME.ok         = cssVar('--ok', '#3ddc97');
+    THEME.bad        = cssVar('--bad', '#ff6b6b');
+    THEME.hud        = cssVar('--hud-bg', 'rgba(10,17,29,.78)');
+  }
+  readTheme();
+
+  function Plot(canvas) {
+    this.c = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.pad = { l: 58, r: 22, t: 18, b: 34 };
+    this.xmin = -1; this.xmax = 1; this.ymin = -1; this.ymax = 1;
+    this.w = 0; this.h = 0;
+    this.fontScale = 1;
+  }
+
+  Plot.prototype.resize = function () {
+    var r = this.c.getBoundingClientRect();
+    if (r.width < 30 || r.height < 30) return false;   // 还没显示出来
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var pw = Math.round(r.width * dpr), ph = Math.round(r.height * dpr);
+    if (this.c.width !== pw || this.c.height !== ph) {  // 只在真的变了才重置位图
+      this.c.width = pw;
+      this.c.height = ph;
+    }
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.w = r.width; this.h = r.height;
+    return true;
+  };
+
+  Plot.prototype.setWorld = function (xmin, xmax, ymin, ymax) {
+    if (!(xmax > xmin)) { xmax = xmin + 1; }
+    if (!(ymax > ymin)) { var m = 0.5 * (ymax + ymin); ymin = m - 1; ymax = m + 1; }
+    this.xmin = xmin; this.xmax = xmax; this.ymin = ymin; this.ymax = ymax;
+  };
+
+  Plot.prototype.X = function (x) {
+    var p = this.pad;
+    return p.l + (x - this.xmin) / (this.xmax - this.xmin) * (this.w - p.l - p.r);
+  };
+  Plot.prototype.Y = function (y) {
+    var p = this.pad;
+    return this.h - p.b - (y - this.ymin) / (this.ymax - this.ymin) * (this.h - p.t - p.b);
+  };
+  Plot.prototype.invX = function (px) {
+    var p = this.pad;
+    return this.xmin + (px - p.l) / (this.w - p.l - p.r) * (this.xmax - this.xmin);
+  };
+
+  Plot.prototype.fs = function (px) { return (px * this.fontScale).toFixed(1) + 'px'; };
+
+  Plot.prototype.clear = function () {
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.fillStyle = THEME.bg;
+    ctx.fillRect(0, 0, this.w, this.h);
+    ctx.restore();
+  };
+
+  function niceStep(range, target) {
+    var raw = range / Math.max(1, target);
+    var p = Math.pow(10, Math.floor(Math.log10(raw)));
+    var m = raw / p;
+    var k = m >= 7 ? 10 : m >= 3 ? 5 : m >= 1.5 ? 2 : 1;
+    return k * p;
+  }
+
+  Plot.prototype.grid = function (opts) {
+    opts = opts || {};
+    var ctx = this.ctx, p = this.pad, self = this;
+    var xstep = niceStep(this.xmax - this.xmin, opts.xTicks || 8);
+    var ystep = niceStep(this.ymax - this.ymin, opts.yTicks || 5);
+
+    ctx.save();
+    ctx.font = this.fs(12.5);
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 1;
+
+    var v, x, y;
+    for (v = Math.ceil(this.xmin / xstep) * xstep; v <= this.xmax + 1e-9; v += xstep) {
+      x = Math.round(self.X(v)) + 0.5;
+      ctx.strokeStyle = Math.abs(v) < 1e-9 ? THEME.gridStrong : THEME.grid;
+      ctx.beginPath(); ctx.moveTo(x, p.t); ctx.lineTo(x, this.h - p.b); ctx.stroke();
+      ctx.fillStyle = THEME.text;
+      ctx.textAlign = 'center';
+      ctx.fillText(fmtTick(v, xstep), x, this.h - p.b + 13);
+    }
+    for (v = Math.ceil(this.ymin / ystep) * ystep; v <= this.ymax + 1e-9; v += ystep) {
+      y = Math.round(self.Y(v)) + 0.5;
+      ctx.strokeStyle = Math.abs(v) < 1e-9 ? THEME.gridStrong : THEME.grid;
+      ctx.beginPath(); ctx.moveTo(p.l, y); ctx.lineTo(this.w - p.r, y); ctx.stroke();
+      ctx.fillStyle = THEME.text;
+      ctx.textAlign = 'right';
+      ctx.fillText(fmtTick(v, ystep), p.l - 8, y);
+    }
+    ctx.restore();
+  };
+
+  function fmtTick(v, step) {
+    var d = Math.max(0, -Math.floor(Math.log10(step)) + (step < 1 ? 0 : 0));
+    d = Math.min(4, Math.max(0, d));
+    if (Math.abs(v) < 1e-9) return '0';
+    return v.toFixed(d).replace(/\.?0+$/, function (m) { return m.indexOf('.') === 0 ? '' : m; });
+  }
+
+  Plot.prototype.curve = function (f, opts) {
+    opts = opts || {};
+    var ctx = this.ctx, p = this.pad, n = opts.samples || 900;
+    var x0 = Math.max(this.xmin, opts.from != null ? opts.from : this.xmin);
+    var x1 = Math.min(this.xmax, opts.to != null ? opts.to : this.xmax);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.l, p.t, this.w - p.l - p.r, this.h - p.t - p.b);
+    ctx.clip();
+    ctx.strokeStyle = opts.color || THEME.curve;
+    ctx.lineWidth = opts.width || 2.4;
+    ctx.setLineDash(opts.dash || []);
+    ctx.lineJoin = 'round';
+    var started = false, i, x, y, px, py;
+    for (i = 0; i <= n; i++) {
+      x = x0 + (x1 - x0) * i / n;
+      y = f(x);
+      if (!isFinite(y)) { started = false; continue; }
+      px = this.X(x); py = this.Y(y);
+      if (!isFinite(px) || !isFinite(py)) { started = false; continue; }
+      if (!started) { ctx.moveTo(px, py); started = true; }
+      else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Plot.prototype.line = function (x1, y1, x2, y2, opts) {
+    opts = opts || {};
+    var ctx = this.ctx, p = this.pad;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.l, p.t, this.w - p.l - p.r, this.h - p.t - p.b);
+    ctx.clip();
+    ctx.strokeStyle = opts.color || THEME.chord;
+    ctx.lineWidth = opts.width || 1.8;
+    ctx.setLineDash(opts.dash || []);
+    ctx.beginPath();
+    ctx.moveTo(this.X(x1), this.Y(y1));
+    ctx.lineTo(this.X(x2), this.Y(y2));
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Plot.prototype.dot = function (x, y, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(this.X(x), this.Y(y), opts.r || 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = opts.color || THEME.chord;
+    ctx.fill();
+    if (opts.ring !== false) {
+      ctx.lineWidth = 2; ctx.strokeStyle = THEME.bg; ctx.stroke();
+    }
+    if (opts.label) {
+      ctx.font = this.fs(13);
+      ctx.fillStyle = opts.color || THEME.chord;
+      ctx.textAlign = opts.align || 'left';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(opts.label, this.X(x) + (opts.dx || 6), this.Y(y) - 6);
+    }
+    ctx.restore();
+  };
+
+  /* 空心点：表示该点不属于图像（端点跳变案例） */
+  Plot.prototype.ring = function (x, y, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(this.X(x), this.Y(y), opts.r || 5.5, 0, Math.PI * 2);
+    ctx.fillStyle = THEME.bg;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = opts.color || THEME.curve;
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Plot.prototype.vline = function (x, opts) {
+    opts = opts || {};
+    var ctx = this.ctx, p = this.pad;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.l, p.t, this.w - p.l - p.r, this.h - p.t - p.b);
+    ctx.clip();
+    ctx.strokeStyle = opts.color || THEME.xi;
+    ctx.lineWidth = opts.width || 1.2;
+    ctx.setLineDash(opts.dash || [4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(this.X(x), p.t);
+    ctx.lineTo(this.X(x), this.h - p.b);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  Plot.prototype.label = function (x, y, str, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.font = this.fs(opts.size || 13);
+    ctx.fillStyle = opts.color || THEME.text;
+    ctx.textAlign = opts.align || 'left';
+    ctx.textBaseline = opts.baseline || 'middle';
+    ctx.fillText(str, this.X(x) + (opts.dx || 0), this.Y(y) + (opts.dy || 0));
+    ctx.restore();
+  };
+
+  /* 画布内固定位置的文字（带底色，不随坐标缩放） */
+  Plot.prototype.hud = function (str, opts) {
+    opts = opts || {};
+    var ctx = this.ctx;
+    var pad = 6, x, y, w, h;
+    ctx.save();
+    ctx.font = this.fs(opts.size || 13);
+    w = ctx.measureText(str).width;
+    x = opts.align === 'right' ? this.w - this.pad.r - 10 - w - 2 * pad : this.pad.l + 10;
+    y = this.pad.t + 8 + (opts.dy || 0) + 14;
+    h = 22;
+    ctx.beginPath();
+    var r = 7, x0 = x, y0 = y - 14, x1 = x + w + 2 * pad, y1 = y0 + h;
+    ctx.moveTo(x0 + r, y0); ctx.arcTo(x1, y0, x1, y1, r); ctx.arcTo(x1, y1, x0, y1, r);
+    ctx.arcTo(x0, y1, x0, y0, r); ctx.arcTo(x0, y0, x1, y0, r); ctx.closePath();
+    ctx.fillStyle = THEME.hud;
+    ctx.fill();
+    ctx.fillStyle = opts.color || THEME.text;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(str, x + pad, y0 + h / 2 + 0.5);
+    ctx.restore();
+  };
+
+  Plot.prototype.empty = function (msg) {
+    var ctx = this.ctx;
+    ctx.save();
+    ctx.font = this.fs(15);
+    ctx.fillStyle = THEME.text;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(msg, this.w / 2, this.h / 2);
+    ctx.restore();
+  };
+
+  global.MVT_PLOT = { Plot: Plot, THEME: THEME, niceStep: niceStep, refreshTheme: readTheme };
+})(window);
+
+</script>
+<script>
+/* ===== src/app.js ===== */
+/* ============================================================
+ * app.js —— 交互、渲染、判定、自检
+ * ============================================================ */
+(function () {
+  'use strict';
+
+  var APP_VERSION = '1.9';          // ← 改版时只改这里，构建脚本会自动命名文件
+
+  var M = window.MVT_MATH;
+  var PLOT = window.MVT_PLOT;
+  var PRESETS = window.MVT_PRESETS;
+  var byId = window.MVT_BYID;
+  var fmt = M.fmt;
+  var $ = function (s) { return document.querySelector(s); };
+
+  var state = {
+    presetId: 'parabola',
+    params: {},
+    a: 0, b: 2,
+    customExpr: '',
+    custom: null,
+    customErr: '',
+    showAux: true,
+    probeOn: false,
+    probeX: null,
+    anim: null,
+    tab: 'stage',
+    g: { expr: 'x^3', a: 1, b: 2, f: null, err: '' }
+  };
+
+  var COARSE = !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches);
+  var HIT = COARSE ? 30 : 18;          // 手指比鼠标粗，命中区放大
+  var VIEW = {};
+  var model = null;
+  var cauchyModel = null;
+
+  /* ---------------- 状态 -> 函数 ---------------- */
+  function activeF() {
+    if (state.presetId === 'custom') return state.custom ? state.custom.f : null;
+    var p = byId(state.presetId);
+    return function (x) { return p.f(x, state.params); };
+  }
+
+  function currentPreset() { return byId(state.presetId); }
+
+  /* ---------------- 计算 ---------------- */
+  function computeStage() {
+    var f = activeF();
+    if (!f) return { err: state.customErr || '请先输入一个合法的 f(x)' };
+    var a = state.a, b = state.b;
+    if (!(b > a + 1e-9)) return { err: '需要 a < b（当前 a=' + fmt(a, 2) + ', b=' + fmt(b, 2) + '）' };
+
+    var fa = f(a), fb = f(b);
+    if (!isFinite(fa) || !isFinite(fb)) return { err: '端点处函数值无定义' };
+    if (!isFinite((fb - fa) / (b - a))) return { err: '弦斜率无定义' };
+
+    var s = (fb - fa) / (b - a);
+    var roots = M.findRoots(function (x) { return M.deriv(f, x) - s; }, a, b, { samples: 1800 });
+
+    var xs = roots.map(function (r) {
+      var d = M.deriv(f, r.x);
+      var gap = M.kinkGap(f, r.x);
+      var kink = !isFinite(d) || gap > 0.02 * (1 + Math.abs(d) + Math.abs(s));
+      return { x: r.x, d: d, gap: gap, kink: kink };
+    });
+
+    var issues = M.checkConditions(f, a, b);
+    return { f: f, a: a, b: b, fa: fa, fb: fb, s: s, xs: xs, issues: issues };
+  }
+
+  function lagPoint(fn, a, b) {
+    var s0 = (fn(b) - fn(a)) / (b - a);
+    var rs = M.findRoots(function (x) { return M.deriv(fn, x) - s0; }, a, b, { samples: 900 });
+    return rs.length ? rs[0].x : null;
+  }
+
+  function computeCauchy() {
+    var f = activeF(), g = state.g.f;
+    if (!f) return { err: state.customErr || 'f(x) 不合法' };
+    if (!g) return { err: state.g.err || 'g(x) 不合法' };
+    var a = state.g.a, b = state.g.b;
+    if (!(b > a + 1e-9)) return { err: '需要 a < b' };
+    var fa = f(a), fb = f(b), ga = g(a), gb = g(b);
+    if (![fa, fb, ga, gb].every(isFinite)) return { err: '端点处函数值无定义' };
+    var df = fb - fa, dg = gb - ga;
+    if (Math.abs(dg) < 1e-12) return { err: 'g(b)=g(a)：Cauchy 定理要求分母不为 0，请换区间或换 g(x)' };
+
+    var H = function (x) { return M.deriv(f, x) * dg - M.deriv(g, x) * df; };
+    var roots = M.findRoots(H, a, b, { samples: 2000 }).map(function (r) {
+      var dgx = M.deriv(g, r.x), dfx = M.deriv(f, r.x);
+      var ok = Math.abs(dgx) > 1e-6;
+      return {
+        x: r.x, dgx: dgx, dfx: dfx,
+        res: Math.abs(dfx * dg - dgx * df),
+        ratioOk: ok, ratio: ok ? dfx / dgx : null
+      };
+    });
+
+    // 条件预检（有限采样，仅提示，不是证明）
+    var gzero = [];
+    for (var i = 1; i < 480; i++) {
+      var x = a + (b - a) * i / 480;
+      if (Math.abs(M.deriv(g, x)) < 1e-6) gzero.push(x);
+    }
+    var condErrs = [];
+    [['f', f], ['g', g]].forEach(function (pair) {
+      M.checkConditions(pair[1], a, b).forEach(function (it) {
+        if (it.level === 'error') condErrs.push(pair[0] + '：' + it.msg);
+      });
+    });
+
+    return {
+      f: f, g: g, a: a, b: b, fa: fa, fb: fb, ga: ga, gb: gb, df: df, dg: dg,
+      roots: roots, gzero: gzero, condErrs: condErrs,
+      xf: lagPoint(f, a, b), xg: lagPoint(g, a, b)
+    };
+  }
+
+  /* ---------------- 判定 ---------------- */
+  function verdictOf(m) {
+    if (m.err) return { level: 'bad', text: m.err };
+    var valid = m.xs.filter(function (v) { return !v.kink; });
+    var hard = (m.issues || []).filter(function (it) { return it.level === 'error'; });
+
+    if (!m.xs.length) {
+      if (hard.length) {
+        return {
+          level: 'bad',
+          text: '未检出候选点，且条件预检已报警（见下方红字）：条件不满足时结论可能真的失效，本例可由反例说明。'
+        };
+      }
+      return {
+        level: 'warn',
+        text: '当前数值搜索未检出候选点。有限采样可能漏根（偶重根、极靠近的根等），不能仅凭此断定数学上不存在满足条件的点，也不能断定定理失效；请结合定理条件与解析方法进一步核对。'
+      };
+    }
+    if (!valid.length) {
+      var k = m.xs[0];
+      return {
+        level: 'bad',
+        text: '数值候选点 ξ≈' + fmt(k.x, 3) + ' 处左导 ' + fmt(M.derivL(m.f, k.x), 3) +
+          '、右导 ' + fmt(M.derivR(m.f, k.x), 3) + '，即该点不可导 ⇒ 它不是中值点，"开区间可导"这条不能省。'
+      };
+    }
+    var worst = 0;
+    valid.forEach(function (v) { worst = Math.max(worst, Math.abs(v.d - m.s)); });
+    return {
+      level: 'good',
+      text: '数值上找到 ' + valid.length + ' 个候选点（ξ = ' + valid.map(function (v) { return fmt(v.x, 4); }).join('、') +
+        '，max|f′(ξ) − s| = ' + fmt(worst, 6) + '）。定理只保证"至少存在一个"，数值结果不构成证明。'
+    };
+  }
+
+  /* ---------------- 渲染：主舞台 ---------------- */
+  function drawStage() {
+    var cv = VIEW.main;
+    if (!cv) return;
+    if (!cv.resize()) return;
+    cv.clear();
+
+    var m = model;
+    if (!m || m.err) { cv.empty(m ? m.err : '—'); return; }
+    var f = m.f, a = m.a, b = m.b, fa = m.fa, fb = m.fb, s = m.s;
+
+    var span = b - a, padx = 0.14 * span;
+    var xmin = a - padx, xmax = b + padx;
+
+    // 纵轴只按 [a,b] 取范围：区间外的曲线允许被裁掉，否则 x³ 这类函数会把刻度撑到 ±10
+    var lo = Infinity, hi = -Infinity, i, x, y;
+    for (i = 0; i <= 480; i++) {
+      x = a + (b - a) * i / 480;
+      y = f(x);
+      if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    }
+    lo = Math.min(lo, fa, fb); hi = Math.max(hi, fa, fb);
+    // 让切线在 [a,b] 上的取值也落在视野里（只看 [a,b]，避免陡函数撑爆纵轴）
+    if (m.xs.length) {
+      var xi0 = m.xs[0].x;
+      [a, b].forEach(function (t) {
+        var vy = f(xi0) + s * (t - xi0);
+        if (isFinite(vy)) { lo = Math.min(lo, vy); hi = Math.max(hi, vy); }
+      });
+    }
+    if (!isFinite(lo) || !isFinite(hi)) { cv.empty('函数值无界'); return; }
+
+    var ypad = 0.14 * (hi - lo || 1);
+    cv.setWorld(xmin, xmax, lo - ypad, hi + ypad);
+    cv.grid({ xTicks: 8, yTicks: 5 });
+
+    // 弦
+    cv.line(a, fa, b, fb, { color: PLOT.THEME.chord, dash: [7, 5], width: 2 });
+    // 函数（端点跳变案例：断开跳跃，画空心点 + 实心点，避免被看成连续）
+    var op = currentPreset().openAt;
+    if (op != null && op >= a && op <= b) {   // 断点可以在端点，例如 x=1=b
+      cv.curve(f, { color: PLOT.THEME.curve, width: 2.6, from: m.a, to: Math.min(op, m.b) - 1e-9 });
+      if (op < m.b) {
+        cv.curve(f, { color: PLOT.THEME.curve, width: 2.6, from: op + 1e-9, to: m.b });
+      }
+      cv.ring(op, f(op - 1e-9), { color: PLOT.THEME.curve, r: 5.5 });
+      cv.label(op, f(op - 1e-9), '极限点 (1,1) ∉ 图像', {
+        color: PLOT.THEME.curve, dx: 10, align: 'left', dy: -14, size: 12
+      });
+      cv.dot(op, f(op), { color: PLOT.THEME.curve, r: 4.5, label: 'f(1)=0', dx: 10 });
+    } else {
+      cv.curve(f, { color: PLOT.THEME.curve, width: 2.6 });
+    }
+
+    // 平行尺动画：斜率恒为 s 的直线从弦平移到切点
+    if (state.anim && m.xs.length) {
+      var xiA = state.anim.xi;
+      var Fxi = f(xiA) - fa - s * (xiA - a);
+      var c = fa - s * a + state.anim.t * Fxi;
+      cv.line(xmin, s * xmin + c, xmax, s * xmax + c, {
+        color: PLOT.THEME.tangent, width: 2, dash: [3, 4]
+      });
+    }
+
+    // 切线（每个有效 ξ 一条）
+    m.xs.forEach(function (v, idx) {
+      var color = v.kink ? PLOT.THEME.bad : PLOT.THEME.tangent;
+      var fv = f(v.x);
+      // 不可导点没有切线：只标位置，不画"假切线"（这是 AI 代码最容易画错的地方）
+      if (!v.kink) {
+        cv.line(xmin, fv + s * (xmin - v.x), xmax, fv + s * (xmax - v.x), {
+          color: color, width: 2.2
+        });
+      }
+      cv.vline(v.x, { color: v.kink ? PLOT.THEME.bad : PLOT.THEME.xi });
+      cv.dot(v.x, fv, { color: color, r: 5.5, label: v.kink ? 'ξ？（不可导）' : 'ξ' + (m.xs.length > 1 ? (idx + 1) : ''), dx: 8, align: 'left' });
+    });
+
+    // 端点
+    cv.dot(a, fa, { color: PLOT.THEME.chord, r: COARSE ? 7 : 4, label: 'a', dx: -8, align: 'right' });
+    cv.dot(b, fb, { color: PLOT.THEME.chord, r: COARSE ? 7 : 4, label: 'b', dx: 10, align: 'left' });
+
+    // 试探点
+    if (state.probeOn && state.probeX != null) {
+      var pv = f(state.probeX), pd = M.deriv(f, state.probeX);
+      cv.vline(state.probeX, { color: PLOT.THEME.aux, dash: [2, 3] });
+      cv.dot(state.probeX, pv, { color: PLOT.THEME.aux, r: 4, label: 'ξ?', dx: 8 });
+      cv.hud('试探：f′(x) − s = ' + fmt(pd - s, 4) + (Math.abs(pd - s) < 2e-3 ? '　✓ 命中' : ''), {
+        color: Math.abs(pd - s) < 2e-3 ? PLOT.THEME.ok : PLOT.THEME.aux, dy: 46
+      });
+    }
+
+    cv.hud('弦斜率 s = ' + fmt(s, 4) + '　·　拖动 a、b 两个橙色端点', { color: PLOT.THEME.text, dy: 12 });
+    if (!m.xs.length) {
+      cv.hud('找不到与弦平行的切线 —— 定理条件不成立', { color: PLOT.THEME.bad, dy: 46 });
+    }
+  }
+
+  function drawAux() {
+    var box = $('#auxBox');
+    box.style.display = state.showAux ? '' : 'none';
+    if (!state.showAux) return;
+    var cv = VIEW.aux;
+    if (!cv.resize()) return;
+    cv.clear();
+    var m = model;
+    if (!m || m.err) { cv.empty('—'); return; }
+
+    var F = function (x) { return m.f(x) - m.fa - m.s * (x - m.a); };
+    var xmin = m.a - 0.05 * (m.b - m.a), xmax = m.b + 0.05 * (m.b - m.a);
+    var lo = 0, hi = 0, i, x, y;
+    for (i = 0; i <= 300; i++) {
+      x = xmin + (xmax - xmin) * i / 300;
+      y = F(x);
+      if (isFinite(y)) { lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    }
+    var pad = 0.18 * (hi - lo || 1);
+    cv.setWorld(xmin, xmax, lo - pad, hi + pad);
+    cv.grid({ xTicks: 8, yTicks: 2 });
+    var opAux = currentPreset().openAt;
+    if (opAux != null && opAux >= m.a && opAux <= m.b) {
+      cv.curve(F, { color: PLOT.THEME.aux, width: 2.2, from: xmin, to: opAux - 1e-9 });
+      if (opAux < xmax) cv.curve(F, { color: PLOT.THEME.aux, width: 2.2, from: opAux, to: xmax });
+      cv.ring(opAux, F(opAux - 1e-9), { color: PLOT.THEME.aux, r: 3.8 });
+      cv.dot(opAux, F(opAux), { color: PLOT.THEME.aux, r: 3.2, ring: false });
+    } else {
+      cv.curve(F, { color: PLOT.THEME.aux, width: 2.2 });
+    }
+    cv.line(xmin, 0, xmax, 0, { color: PLOT.THEME.gridStrong, width: 1.2 });
+    cv.dot(m.a, 0, { color: PLOT.THEME.chord, r: 3.2, ring: false });
+    cv.dot(m.b, 0, { color: PLOT.THEME.chord, r: 3.2, ring: false });
+    m.xs.forEach(function (v) {
+      cv.dot(v.x, 0, { color: v.kink ? PLOT.THEME.bad : PLOT.THEME.xi, r: 4 });
+    });
+
+  }
+
+  /* ---------------- 渲染：Cauchy 参数曲线 ---------------- */
+  function drawCauchy() {
+    var cv = VIEW.cauchy;
+    if (!cv.resize()) return;
+    cv.clear();
+    var m = cauchyModel;
+    if (!m || m.err) { cv.empty(m ? m.err : '—'); return; }
+
+    var g = m.g, f = m.f, a = m.a, b = m.b;
+    var ga = m.ga, gb = m.gb, fa = m.fa, fb = m.fb;
+
+    var lo_g = Infinity, hi_g = -Infinity, lo_f = Infinity, hi_f = -Infinity;
+    var i, t, gv, fv;
+    for (i = 0; i <= 400; i++) {
+      t = a + (b - a) * i / 400;
+      gv = g(t); fv = f(t);
+      if (isFinite(gv) && isFinite(fv)) {
+        lo_g = Math.min(lo_g, gv); hi_g = Math.max(hi_g, gv);
+        lo_f = Math.min(lo_f, fv); hi_f = Math.max(hi_f, fv);
+      }
+    }
+    if (!isFinite(lo_g) || !isFinite(lo_f)) { cv.empty('参数曲线无界'); return; }
+    var pg = 0.15 * (hi_g - lo_g || 1), pf = 0.15 * (hi_f - lo_f || 1);
+    cv.setWorld(lo_g - pg, hi_g + pg, lo_f - pf, hi_f + pf);
+    cv.grid({ xTicks: 6, yTicks: 5 });
+
+    // 参数曲线 (g(t), f(t))
+    drawParamCurve(cv, g, f, a, b, PLOT.THEME.curve);
+
+    // 弦
+    cv.line(ga, fa, gb, fb, { color: PLOT.THEME.chord, dash: [7, 5], width: 2 });
+    cv.dot(ga, fa, { color: PLOT.THEME.chord, r: 4, label: 'A', dx: -6, align: 'right' });
+    cv.dot(gb, fb, { color: PLOT.THEME.chord, r: 4, label: 'B', dx: 8 });
+
+    var slope = m.df / m.dg;
+    m.roots.forEach(function (r) {
+      var gx = g(r.x), fx = f(r.x);
+      var dgx = M.deriv(g, r.x), dfx = M.deriv(f, r.x);
+      var localSlope = Math.abs(dgx) > 1e-9 ? dfx / dgx : Infinity;
+      var ok = Math.abs(localSlope - slope) < 1e-3;
+      var color = ok ? PLOT.THEME.tangent : PLOT.THEME.bad;
+      // 切线方向 (dgx, dfx)
+      var L = Math.hypot(dgx, dfx) || 1;
+      var ux = dgx / L, uy = dfx / L;
+      var k = 0.42 * (hi_g - lo_g);
+      cv.line(gx - ux * k, fx - uy * k, gx + ux * k, fx + uy * k, { color: color, width: 2.2 });
+      cv.dot(gx, fx, { color: color, r: 5, label: 'ξ' });
+    });
+
+    cv.hud('参数曲线 (g(t), f(t))：弦 AB 与 ξ 处切线平行　⇔　[f(b)−f(a)]·g′(ξ) = [g(b)−g(a)]·f′(ξ)', {
+      color: PLOT.THEME.text
+    });
+  }
+
+  function drawParamCurve(cv, g, f, a, b, color) {
+    var ctx = cv.ctx, p = cv.pad, n = 700;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(p.l, p.t, cv.w - p.l - p.r, cv.h - p.t - p.b);
+    ctx.clip();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 2.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    var started = false;
+    for (var i = 0; i <= n; i++) {
+      var t = a + (b - a) * i / n;
+      var gx = g(t), fx = f(t);
+      if (!isFinite(gx) || !isFinite(fx)) { started = false; continue; }
+      var px = cv.X(gx), py = cv.Y(fx);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  /* ---------------- 面板同步 ---------------- */
+  function syncPanel() {
+    var p = currentPreset();
+    $('#preset').value = state.presetId;
+    $('#inA').value = +state.a.toFixed(4);
+    $('#inB').value = +state.b.toFixed(4);
+    $('#presetNote').textContent = p ? p.note : '';
+    $('#chkAux').checked = state.showAux;
+    $('#chkProbe').checked = state.probeOn;
+    $('#custom').value = state.customExpr || '';
+    $('#exprErr').textContent = state.customErr || '';
+
+    var m = model;
+    if (!m || m.err) {
+      $('#roS').textContent = '—';
+      $('#roXi').textContent = '—';
+      $('#roRes').textContent = '—';
+      var v = $('#verdict');
+      v.className = 'verdict bad';
+      v.textContent = m ? m.err : '—';
+      $('#checks').innerHTML = '';
+      return;
+    }
+    $('#roS').textContent = fmt(m.s, 6);
+    var valid = m.xs.filter(function (t) { return !t.kink; });
+    $('#roXi').textContent = m.xs.length
+      ? m.xs.map(function (t) { return fmt(t.x, 5) + (t.kink ? '✗' : ''); }).join('  ')
+      : '无';
+    $('#roRes').textContent = valid.length ? fmt(Math.max.apply(null, valid.map(function (t) { return Math.abs(t.d - m.s); })), 3) : '—';
+
+    var btnAnim = $('#btnAnim');
+    if (btnAnim) btnAnim.disabled = !m.xs.some(function (t) { return !t.kink; });
+
+    var verd = verdictOf(m);
+    var el = $('#verdict');
+    el.className = 'verdict ' + verd.level;
+    el.textContent = verd.text;
+
+    $('#checks').innerHTML = m.issues.map(function (it) {
+      return '<div class="chk-line ' + (it.level === 'ok' ? 'ok' : it.level === 'warn' ? 'warn' : 'err') + '">' +
+        (it.level === 'ok' ? '✓ ' : it.level === 'warn' ? '! ' : '✗ ') + it.msg + '</div>';
+    }).join('');
+  }
+
+  /* ---------------- 主更新 ---------------- */
+  function update() {
+    model = computeStage();
+    drawStage();
+    drawAux();
+    syncPanel();
+    writeHash();
+  }
+
+  function updateCauchy() {
+    cauchyModel = computeCauchy();
+    drawCauchy();
+    syncCauchyPanel();
+  }
+
+  function syncCauchyPanel() {
+    var m = cauchyModel;
+    var el = $('#cvVerdict');
+    var three = $('#cvThree');
+    if (!m || m.err) {
+      el.className = 'verdict bad';
+      el.textContent = m ? m.err : '—';
+      $('#cvSlope').textContent = '—';
+      $('#cvLocal').textContent = '—';
+      if (three) three.innerHTML = '';
+      return;
+    }
+
+    var slope = m.df / m.dg;
+    $('#cvSlope').textContent = fmt(slope, 5) + '　= [f(b)−f(a)] / [g(b)−g(a)]';
+
+    // —— 第一块：数值等式（只是数值搜索结果）——
+    var eq, hasRoot = m.roots.length > 0;
+    if (!hasRoot) {
+      eq = '<b>数值等式：</b>当前数值搜索<b>未检出</b>候选点。有限采样可能漏根，不能据此断定不存在满足条件的点，也不能断定定理不成立。';
+    } else {
+      var best = m.roots.reduce(function (a2, r) { return Math.min(a2, r.res); }, Infinity);
+      eq = '<b>数值等式：</b>找到 ' + m.roots.length + ' 个候选点　' +
+        m.roots.map(function (r) {
+          return 'c≈' + fmt(r.x, 4) + (r.ratioOk ? '（f′/g′=' + fmt(r.ratio, 4) + '）' : '（g′(c)≈0，比值形式无效）');
+        }).join('、') +
+        '　交叉乘积残差最小 ' + fmt(best, 3);
+    }
+
+    // —— 第二块：条件预检（有限采样，不是证明）——
+    var cond = [];
+    cond.push('Δg = g(b)−g(a) = ' + fmt(m.dg, 4) + '（≠0 ✓）');
+    cond.push(m.gzero.length
+      ? 'g′(x) 在采样点 x≈' + m.gzero.map(function (t) { return t.toFixed(3); }).join('、') + ' 处为 0 ✗'
+      : '采样范围内未见 g′(x)=0（✓ 仅限采样点）');
+    m.condErrs.forEach(function (e) { cond.push(e + ' ✗'); });
+    if (m.roots.some(function (r) { return !r.ratioOk; })) cond.push('候选点处 |g′(c)| 过小，比值 f′/g′ 无意义 ✗');
+
+    var lvl = 'warn';
+    if (hasRoot && m.gzero.length === 0 && m.condErrs.length === 0 && m.roots.every(function (r) { return r.ratioOk; })) lvl = 'good';
+    if (m.condErrs.length) lvl = 'bad';
+
+    el.className = 'verdict ' + lvl;
+    el.innerHTML =
+      '<div class="blk">' + eq + '</div>' +
+      '<div class="blk"><b>条件预检：</b>' + cond.join('；') + '</div>' +
+      '<div class="blk mini-note">有限采样 + 数值求根，不能代替严格证明；f、g 的连续性与可导性还需结合函数表达式人工确认。</div>';
+
+    $('#cvLocal').textContent = hasRoot
+      ? m.roots.map(function (r) { return r.ratioOk ? fmt(r.ratio, 5) : '—'; }).join('　')
+      : '无';
+
+    // —— 三点对照：ξ_f、η_g、c ——
+    if (three) {
+      function row(sym, by, eq2, val) {
+        return '<div class="tr-row"><span class="sym">' + sym + '</span>' +
+          '<span class="by">' + by + '</span>' +
+          '<span class="eq">' + eq2 + '</span>' +
+          '<b>' + (val == null ? '未检出' : fmt(val, 4)) + '</b></div>';
+      }
+      var same = (m.xf != null && m.xg != null && m.roots.length &&
+        Math.abs(m.xf - m.roots[0].x) < 1e-3 && Math.abs(m.xg - m.roots[0].x) < 1e-3);
+      three.innerHTML =
+        '<div class="three-h">三点对照：别把"分别用 Lagrange"当成 Cauchy 的证明</div>' +
+        row('ξ_f', '对 f 单独用 Lagrange', 'f′(t) = Δf/Δx = ' + fmt(m.df / (m.b - m.a), 4), m.xf) +
+        row('η_g', '对 g 单独用 Lagrange', 'g′(t) = Δg/Δx = ' + fmt(m.dg / (m.b - m.a), 4), m.xg) +
+        row('c', 'Cauchy 中值定理', 'f′(c)/g′(c) = Δf/Δg = ' + fmt(slope, 4), hasRoot ? m.roots[0].x : null) +
+        '<div class="three-f">' +
+        (same
+          ? '本例三点恰好重合（属于特殊情况），但一般情况下并不相同 —— 所以不能把两个 Lagrange 等式相除来"证明"Cauchy。'
+          : '三点一般不同：只有 <b>c</b> 对应的切线与弦 AB 平行；ξ_f、η_g 只是分别对 f、g 用 Lagrange 得到的参数位置，它们所在的切线并不与弦平行。') +
+        '</div>';
+    }
+  }
+
+  /* ---------------- 预设 ---------------- */
+  function buildPresetSelect() {
+    var sel = $('#preset');
+    sel.innerHTML = PRESETS.map(function (p) {
+      return '<option value="' + p.id + '">' + p.label + '</option>';
+    }).join('');
+    sel.addEventListener('change', function () {
+      applyPreset(sel.value);
+    });
+  }
+
+  function applyPreset(id) {
+    var p = byId(id);
+    state.presetId = id;
+    state.params = {};
+    (p.params || []).forEach(function (d) { state.params[d.key] = d.value; });
+    state.a = p.a; state.b = p.b;
+    state.customErr = '';
+    if (id === 'custom') {
+      if (!state.customExpr) state.customExpr = 'x^2';
+      applyCustom(state.customExpr, true);
+    }
+    buildParamControls();
+    state.probeX = null;
+    update();
+    syncPanel();
+    syncRoute();
+  }
+
+  function buildParamControls() {
+    var box = $('#paramBox');
+    box.innerHTML = '';
+    var p = currentPreset();
+    if (!p.params || !p.params.length) {
+      box.innerHTML = '<div class="hint">此预设没有额外参数：直接拖 a、b 两个端点，或用"试探 ξ"自己找。</div>';
+      return;
+    }
+    p.params.forEach(function (def) {
+      var row = document.createElement('label');
+      row.className = 'slider';
+      row.innerHTML = '<span>' + def.label + '</span>' +
+        '<input type="range" min="' + def.min + '" max="' + def.max + '" step="' + def.step + '" value="' + state.params[def.key] + '">' +
+        '<b>' + fmt(state.params[def.key], 2) + '</b>';
+      var inp = row.querySelector('input');
+      inp.addEventListener('input', function () {
+        state.params[def.key] = parseFloat(inp.value);
+        row.querySelector('b').textContent = fmt(state.params[def.key], 2);
+        update();
+      });
+      box.appendChild(row);
+    });
+  }
+
+  function applyCustom(expr, silent) {
+    try {
+      var c = M.compile(expr);
+      var test = c.f(0.37);
+      if (typeof test !== 'number') throw new Error('计算结果不是数');
+      state.custom = c;
+      state.customExpr = expr;
+      state.customErr = '';
+      if (!silent) {
+        state.presetId = 'custom';
+        var p = byId('custom');
+        state.a = p.a; state.b = p.b;
+        $('#preset').value = 'custom';
+        buildParamControls();
+        update();
+        syncPanel();
+      }
+      return true;
+    } catch (e) {
+      state.customErr = '解析失败：' + e.message + '　—— 已清空上一次的自定义函数，页面不会显示旧结果。';
+      state.custom = null;              // 不保留旧函数，避免"输入失败却仍显示旧图"
+      state.presetId = 'custom';
+      $('#exprErr').textContent = '解析失败：' + e.message;
+      if (!silent) { update(); syncPanel(); }
+      return false;
+    }
+  }
+
+  /* ---------------- Cauchy 面板 ---------------- */
+  function applyG() {
+    var expr = $('#gExpr').value.trim() || 'x^3';
+    try {
+      var c = M.compile(expr);
+      state.g.f = c.f;
+      state.g.expr = expr;
+      state.g.err = '';
+      $('#gErr').textContent = '';
+      updateCauchy();
+    } catch (e) {
+      state.g.err = '解析失败：' + e.message;
+      state.g.f = null;                 // 旧 g(x) 不得冒充新输入
+      $('#gErr').textContent = state.g.err;
+      updateCauchy();
+    }
+  }
+
+  /* ---------------- 交互 ---------------- */
+  function localPoint(ev, cv) {
+    var r = cv.c.getBoundingClientRect();
+    return { x: ev.clientX - r.left, y: ev.clientY - r.top };
+  }
+
+  function nearEndpoint(ev) {
+    var cv = VIEW.main, m = model;
+    if (!m || m.err) return null;
+    var p = localPoint(ev, cv);
+    var da = Math.hypot(p.x - cv.X(m.a), p.y - cv.Y(m.fa));
+    var db = Math.hypot(p.x - cv.X(m.b), p.y - cv.Y(m.fb));
+    if (da < HIT && da <= db) return 'a';
+    if (db < HIT) return 'b';
+    return null;
+  }
+
+  function wireCanvas() {
+    var cv = VIEW.main;
+    var drag = null;
+
+    cv.c.addEventListener('pointermove', function (ev) {
+      if (drag) return;
+      var near = nearEndpoint(ev);
+      cv.c.style.cursor = near ? 'ew-resize' : (state.probeOn ? 'crosshair' : 'default');
+    });
+
+    cv.c.addEventListener('pointerdown', function (ev) {
+      var near = nearEndpoint(ev);
+      var m = model;
+      if (!m || m.err) return;
+      if (near) {
+        drag = near;
+      } else if (state.probeOn) {
+        drag = 'probe';
+        state.probeX = clampX(cv.invX(localPoint(ev, cv).x), m.a, m.b);
+        drawStage();
+        return;
+      } else {
+        return;
+      }
+      cv.c.setPointerCapture(ev.pointerId);
+      ev.preventDefault();
+    });
+
+    cv.c.addEventListener('pointermove', function (ev) {
+      if (!drag) return;
+      var m = model;
+      if (!m || m.err) return;
+      var x = clampX(cv.invX(localPoint(ev, cv).x), Math.min(m.a, m.b) - 20, Math.max(m.a, m.b) + 20);
+      if (drag === 'b') { state.b = Math.max(state.a + 0.05, x); $('#inB').value = +state.b.toFixed(3); update(); }
+      else if (drag === 'a') { state.a = Math.min(state.b - 0.05, x); $('#inA').value = +state.a.toFixed(3); update(); }
+      else if (drag === 'probe') { state.probeX = clampX(x, m.a, m.b); drawStage(); }
+    });
+
+    function end(ev) {
+      if (!drag) return;
+      drag = null;
+      try { cv.c.releasePointerCapture(ev.pointerId); } catch (e) { }
+    }
+    cv.c.addEventListener('pointerup', end);
+    cv.c.addEventListener('pointercancel', end);
+  }
+
+  function clampX(x, lo, hi) { return Math.min(hi, Math.max(lo, x)); }
+
+  function wireUI() {
+    $('#inA').addEventListener('input', function () {
+      var v = parseFloat($('#inA').value);
+      if (isFinite(v) && v < state.b) { state.a = v; update(); }
+    });
+    $('#inB').addEventListener('input', function () {
+      var v = parseFloat($('#inB').value);
+      if (isFinite(v) && v > state.a) { state.b = v; update(); }
+    });
+    $('#chkAux').addEventListener('change', function (e) { state.showAux = e.target.checked; drawAux(); });
+    $('#chkProbe').addEventListener('change', function (e) {
+      state.probeOn = e.target.checked;
+      if (!state.probeOn) state.probeX = null;
+      drawStage();
+    });
+    $('#btnAnim').addEventListener('click', runAnim);
+    $('#applyCustom').addEventListener('click', function () { applyCustom($('#custom').value.trim()); });
+    $('#custom').addEventListener('keydown', function (e) { if (e.key === 'Enter') applyCustom($('#custom').value.trim()); });
+    $('#btnReset').addEventListener('click', function () { applyPreset(state.presetId); });
+
+    $('#gExpr').addEventListener('keydown', function (e) { if (e.key === 'Enter') applyG(); });
+    $('#gApply').addEventListener('click', applyG);
+    $('#cvA').addEventListener('input', function () {
+      var v = parseFloat($('#cvA').value);
+      if (isFinite(v) && v < state.g.b) { state.g.a = v; updateCauchy(); }
+    });
+    $('#cvB').addEventListener('input', function () {
+      var v = parseFloat($('#cvB').value);
+      if (isFinite(v) && v > state.g.a) { state.g.b = v; updateCauchy(); }
+    });
+
+    // Tab 切换
+    document.querySelectorAll('[data-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () { setTab(btn.getAttribute('data-tab')); });
+    });
+
+    // 大屏
+    var hb = $('#homeBtn');
+    if (hb) hb.addEventListener('click', goHome);
+    var brand = $('#brandHome');
+    if (brand) brand.addEventListener('click', goHome);
+
+    var tb = $('#themeBtn');
+    if (tb) tb.addEventListener('click', toggleTheme);
+
+    $('#bigscreen').addEventListener('click', function () {
+      document.body.classList.toggle('stage');
+      VIEW.main.fontScale = document.body.classList.contains('stage') ? 1.15 : 1;
+      VIEW.aux.fontScale = VIEW.main.fontScale;
+      VIEW.cauchy.fontScale = VIEW.main.fontScale;
+      requestAnimationFrame(function () { drawStage(); drawAux(); drawCauchy(); });
+    });
+
+    // 键盘
+    window.addEventListener('keydown', function (e) {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      if (e.key === 'Escape' && !document.body.classList.contains('home-on')) {
+        e.preventDefault(); goHome(); return;
+      }
+      if (document.body.classList.contains('home-on')) {
+        if (['1', '2', '3', '4', '5', '6'].indexOf(e.key) >= 0) {
+          e.preventDefault(); leaveHome(); goStep(+e.key);
+        } else if (e.key === 'Enter') { e.preventDefault(); leaveHome(); goStep(1); }
+        return;
+      }
+      var span = Math.abs(state.b - state.a);
+      var step = (e.shiftKey ? 0.05 : 0.01) * span;
+      if (e.key === 'ArrowRight') { state.b += step; e.preventDefault(); $('#inB').value = +state.b.toFixed(3); update(); }
+      else if (e.key === 'ArrowLeft') { state.b -= step; e.preventDefault(); if (state.b <= state.a + 1e-6) state.b = state.a + 0.05; $('#inB').value = +state.b.toFixed(3); update(); }
+      else if (e.key === 'ArrowUp') { state.a -= step; e.preventDefault(); if (state.a >= state.b - 1e-6) state.a = state.b - 0.05; $('#inA').value = +state.a.toFixed(3); update(); }
+      else if (e.key === 'ArrowDown') { state.a += step; e.preventDefault(); $('#inA').value = +state.a.toFixed(3); update(); }
+      else if (e.key === ' ') { e.preventDefault(); runAnim(); }
+      else if (e.key === 'f' || e.key === 'F') { $('#bigscreen').click(); }
+      else if (e.key === 't' || e.key === 'T') { toggleTheme(); }
+      else if (e.key === 'r' || e.key === 'R') { applyPreset(state.presetId); }
+      else if (['1', '2', '3', '4'].indexOf(e.key) >= 0) { setTab(['stage', 'cauchy', 'err', 'verify'][+e.key - 1]); }
+    });
+
+    // 纠错页里的"一键载入反例"
+    document.querySelectorAll('[data-load]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-load');
+        var goto = b.getAttribute('data-goto');
+        applyPreset(id);
+        setTab(goto || 'stage');
+      });
+    });
+
+    window.addEventListener('resize', function () { requestAnimationFrame(function () { drawStage(); drawAux(); drawCauchy(); }); });
+  }
+
+  /* ---------------- 顶部课堂路线 ---------------- */
+  var ROUTE = [
+    { t: '产生', d: '① 中值点是怎样产生的？从一条弦出发，看平行切线被“逼”出来', tab: 'stage', preset: 'parabola' },
+    { t: '唯一', d: '② 中值点只有一个吗？同一条弦可能同时有两条平行切线', tab: 'stage', preset: 'cubic' },
+    { t: '换曲线', d: '③ 换一条曲线，规律还成立吗？非多项式函数同样适用', tab: 'stage', preset: 'expmix' },
+    { t: '不连续', d: '④ 如果函数不连续，会怎样？端点跳变后弦与导数彻底脱节', tab: 'stage', preset: 'jump' },
+    { t: '不可导', d: '⑤ 如果函数不可导，会怎样？尖点处没有切线，ξ 当场消失', tab: 'stage', preset: 'abs' },
+    { t: '验证', d: '⑥ 计算结果能否验证我们的猜想？所有 ξ 与残差都可当场复算', tab: 'verify' }
+  ];
+  var routeVisited = {};
+  var routeActive = null;
+
+  /* ---------------- 主题 ---------------- */
+  var THEME_KEY = 'mvt.theme';
+
+  function currentTheme() {
+    return document.documentElement.dataset.theme === 'light' ? 'light' : 'dark';
+  }
+
+  function paintThemeBtn() {
+    var btn = $('#themeBtn');
+    if (!btn) return;
+    var dark = currentTheme() === 'dark';
+    btn.textContent = dark ? '切到浅色' : '切到深色';
+    btn.title = '当前：' + (dark ? '深色' : '浅色') + ' · 点击切换 (T)';
+  }
+
+  function applyTheme(t, remember) {
+    if (t === 'light') document.documentElement.dataset.theme = 'light';
+    else document.documentElement.removeAttribute('data-theme');
+
+    if (remember !== false) {
+      try { localStorage.setItem(THEME_KEY, t); } catch (e) { }
+    }
+    // canvas 的配色来自 CSS 变量，必须重读后重绘
+    PLOT.refreshTheme();
+    drawStage(); drawAux(); drawCauchy();
+    paintThemeBtn();
+  }
+
+  function toggleTheme() {
+    applyTheme(currentTheme() === 'dark' ? 'light' : 'dark');
+    // 手动切换后丢掉 ?theme=，否则刷新会被参数钉死
+    try {
+      var u = new URL(location.href);
+      if (u.searchParams.has('theme')) {
+        u.searchParams.delete('theme');
+        history.replaceState(null, '', u.toString());
+      }
+    } catch (e) { }
+  }
+
+  /* ---------------- 首页 ---------------- */
+  var LS_KEY = 'mvt.progress.v1';
+
+  function leaveHome() { document.body.classList.remove('home-on'); }
+
+  function goHome() {
+    document.body.classList.add('home-on');
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
+  }
+
+  function saveProgress() {
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        step: routeActive, tab: state.tab, preset: state.presetId
+      }));
+    } catch (e) { /* file:// 下某些浏览器禁用 localStorage，忽略即可 */ }
+  }
+
+  function loadProgress() {
+    try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { return null; }
+  }
+
+  function openCauchyDemo() {
+    leaveHome();
+    state.g.expr = 'x^3';
+    state.g.a = 1;
+    state.g.b = 2;
+    state.g.err = '';
+    try { state.g.f = M.compile('x^3').f; } catch (e) { state.g.f = null; }
+    if ($('#gExpr')) $('#gExpr').value = 'x^3';
+    if ($('#cvA')) $('#cvA').value = 1;
+    if ($('#cvB')) $('#cvB').value = 2;
+    setTab('cauchy');
+    updateCauchy();
+  }
+
+  function wireHome() {
+    document.querySelectorAll('#home .qcard').forEach(function (card) {
+      var n = +card.getAttribute('data-step');
+      card.addEventListener('click', function () { leaveHome(); goStep(n); });
+      card.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); leaveHome(); goStep(n); }
+      });
+    });
+    $('#startExplore').addEventListener('click', function () { leaveHome(); goStep(1); });
+    $('#skipHome').addEventListener('click', function () { leaveHome(); });
+    $('#goCauchy').addEventListener('click', openCauchyDemo);
+    $('#resumeLast').addEventListener('click', function () {
+      var p = loadProgress();
+      leaveHome();
+      if (p && p.step) goStep(p.step);
+      else if (p && p.tab) setTab(p.tab);
+      else goStep(1);
+    });
+  }
+
+  function buildRoute() {
+    var ol = $('#steps');
+    if (!ol) return;
+    ol.innerHTML = '';
+    ROUTE.forEach(function (st, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'step';
+      b.title = st.d;
+      b.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t">' + st.t + '</span>';
+      b.addEventListener('click', function () { goStep(i + 1); });
+      ol.appendChild(b);
+    });
+    paintRoute();
+  }
+
+  function paintRoute() {
+    var nodes = document.querySelectorAll('#steps .step');
+    for (var i = 0; i < nodes.length; i++) {
+      var n = i + 1;
+      nodes[i].classList.toggle('active', routeActive === n);
+      nodes[i].classList.toggle('visited', !!(routeVisited[n] && routeActive !== n));
+    }
+    var now = $('#routeNow'), bar = $('#route');
+    if (!now) return;
+    if (routeActive) {
+      bar.classList.remove('is-free');
+      now.textContent = '第 ' + routeActive + ' / ' + ROUTE.length + ' 步';
+    } else {
+      bar.classList.add('is-free');
+      now.textContent = state.tab === 'cauchy' ? '进阶 · 统一视角' : '自由探索';
+    }
+  }
+
+  function resolveRoute() {
+    var tab = state.tab, preset = state.presetId, i, st;
+    for (i = 0; i < ROUTE.length; i++) {
+      st = ROUTE[i];
+      if (st.tab === tab && st.preset && st.preset === preset) return i + 1;
+    }
+    var sameTab = ROUTE.filter(function (x) { return x.tab === tab; });
+    if (sameTab.length === 1) return ROUTE.indexOf(sameTab[0]) + 1;
+    return null;
+  }
+
+  function syncRoute() {
+    var n = resolveRoute();
+    routeActive = n;
+    if (n) routeVisited[n] = true;
+    paintRoute();
+  }
+
+  function markStep(n) {
+    routeActive = n;
+    routeVisited[n] = true;
+    paintRoute();
+  }
+
+  function goStep(n) {
+    var st = ROUTE[n - 1];
+    if (!st) return;
+    leaveHome();
+    if (st.preset) applyPreset(st.preset);
+    if (st.demo) {
+      state.g.expr = st.demo.expr;
+      state.g.a = st.demo.a;
+      state.g.b = st.demo.b;
+      state.g.err = '';
+      try { state.g.f = M.compile(st.demo.expr).f; } catch (e) { state.g.f = null; }
+      var ge = $('#gExpr'), ga = $('#cvA'), gb = $('#cvB');
+      if (ge) ge.value = st.demo.expr;
+      if (ga) ga.value = st.demo.a;
+      if (gb) gb.value = st.demo.b;
+    }
+    setTab(st.tab);
+    markStep(n);
+    saveProgress();
+    if (st.tab === 'cauchy') updateCauchy();
+  }
+
+  function paintTab(name) {
+    if (name === 'stage') { drawStage(); drawAux(); }
+    if (name === 'cauchy') { if (!state.g.f) { try { applyG(); } catch (e) { } } updateCauchy(); }
+    if (name === 'verify') buildVerifyTable();
+  }
+
+  function setTab(name) {
+    state.tab = name;
+    document.querySelectorAll('[data-tab]').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-tab') === name);
+    });
+    document.querySelectorAll('.tab').forEach(function (s) {
+      s.classList.toggle('show', s.id === 'tab-' + name);
+    });
+    syncRoute();
+    saveProgress();
+
+    paintTab(name);
+    // 再画一帧：刚 display:none → block 的那一下，尺寸有时要等一次布局才正确
+    requestAnimationFrame(function () { paintTab(name); });
+  }
+
+  /* ---------------- 动画 ---------------- */
+  function runAnim() {
+    var valid = (model && model.xs) ? model.xs.filter(function (t) { return !t.kink; }) : [];
+    var msg = $('#animMsg');
+    if (!valid.length) {
+      if (msg) {
+        msg.textContent = (model && model.err)
+          ? '当前图形无法播放'
+          : '没有检出的有效可导中值点，无法播放平行尺 —— 不可导点不能当切点';
+        msg.className = 'anim-msg show';
+        clearTimeout(runAnim._t);
+        runAnim._t = setTimeout(function () { msg.className = 'anim-msg'; }, 4600);
+      }
+      return;
+    }
+    var xi = valid[0].x;
+    state.anim = { t: 0, xi: xi };
+    var t0 = performance.now(), dur = 1500;
+    function step(now) {
+      var k = Math.min(1, (now - t0) / dur);
+      var e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      state.anim = { t: e, xi: xi };
+      drawStage();
+      if (k < 1) requestAnimationFrame(step);
+      else { state.anim = null; drawStage(); }
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---------------- 验算台 ---------------- */
+  function buildVerifyTable() {
+    var body = $('#verifyBody');
+    var rows = [];
+    PRESETS.forEach(function (p) {
+      if (p.id === 'custom') return;
+      var params = {};
+      (p.params || []).forEach(function (d) { params[d.key] = d.value; });
+      var f = function (x) { return p.f(x, params); };
+      var a = p.a, b = p.b, fa = f(a), fb = f(b);
+      var s = (fb - fa) / (b - a);
+      var roots = M.findRoots(function (x) { return M.deriv(f, x) - s; }, a, b, { samples: 1800 });
+      var xs = roots.map(function (r) {
+        var d = M.deriv(f, r.x), gap = M.kinkGap(f, r.x);
+        return { x: r.x, d: d, kink: !isFinite(d) || gap > 0.02 * (1 + Math.abs(d) + Math.abs(s)) };
+      });
+      var valid = xs.filter(function (t) { return !t.kink; });
+      var worst = valid.length ? Math.max.apply(null, valid.map(function (t) { return Math.abs(t.d - s); })) : null;
+      var verdict = !xs.length ? '<span class="tag bad">未找到 ξ</span>'
+        : !valid.length ? '<span class="tag bad">ξ 不可导</span>'
+          : '<span class="tag ok">成立</span>';
+      rows.push({
+        name: p.label,
+        s: fmt(s, 4),
+        xi: xs.length ? xs.map(function (t) { return fmt(t.x, 4) + (t.kink ? '✗' : ''); }).join(', ') : '—',
+        res: worst == null ? '—' : fmt(worst, 2),
+        verdict: verdict
+      });
+    });
+    body.innerHTML = rows.map(function (r) {
+      return '<tr><td>' + r.name + '</td><td class="num">' + r.s + '</td><td class="num">' + r.xi +
+        '</td><td class="num">' + r.res + '</td><td>' + r.verdict + '</td></tr>';
+    }).join('');
+  }
+
+  /* ---------------- hash 状态（答辩书签） ---------------- */
+  function writeHash() {
+    var q = new URLSearchParams();
+    q.set('p', state.presetId);
+    q.set('a', state.a.toFixed(3));
+    q.set('b', state.b.toFixed(3));
+    Object.keys(state.params).forEach(function (k) { q.set(k, state.params[k]); });
+    if (state.presetId === 'custom' && state.customExpr) q.set('f', state.customExpr);
+    history.replaceState(null, '', '#' + q.toString());
+  }
+
+  function readHash(hashStr) {
+    var q = new URLSearchParams(String(hashStr == null ? location.hash : hashStr).replace(/^#/, ''));
+    if (!q.get('p')) return false;
+    var id = q.get('p');
+    if (!PRESETS.some(function (p) { return p.id === id; })) return false;
+    applyPreset(id);
+    var a = parseFloat(q.get('a')), b = parseFloat(q.get('b'));
+    if (isFinite(a) && isFinite(b) && b > a) { state.a = a; state.b = b; }
+    (byId(id).params || []).forEach(function (d) {
+      var v = parseFloat(q.get(d.key));
+      if (isFinite(v)) state.params[d.key] = v;
+    });
+    if (id === 'custom' && q.get('f')) applyCustom(q.get('f'), true);
+    buildParamControls();
+    update();
+    return true;
+  }
+
+  /* ---------------- 启动 ---------------- */
+  /* 画布从隐藏变成可见时自动补画：不再依赖“切栏目那一刻”的尺寸是否正确 */
+  function watchCanvases() {
+    if (typeof ResizeObserver === 'undefined') return;
+    [[VIEW.main, drawStage], [VIEW.aux, drawAux], [VIEW.cauchy, drawCauchy]].forEach(function (pair) {
+      var plot = pair[0], draw = pair[1], lastW = -1, lastH = -1;
+      var ro = new ResizeObserver(function () {
+        var r = plot.c.getBoundingClientRect();
+        if (r.width < 30 || r.height < 30) return;
+        if (Math.abs(r.width - lastW) < 1 && Math.abs(r.height - lastH) < 1) return;
+        lastW = r.width; lastH = r.height;
+        draw();
+      });
+      ro.observe(plot.c);
+    });
+  }
+
+  function init() {
+    paintThemeBtn();
+
+    var verEl = document.getElementById('appVer');
+    if (verEl) verEl.textContent = 'v' + APP_VERSION;
+    document.title = '中值定理剧场 v' + APP_VERSION + ' · Rolle / Lagrange / Cauchy';
+
+    VIEW.main = new PLOT.Plot($('#cvMain'));
+    VIEW.aux = new PLOT.Plot($('#cvAux'));
+    VIEW.cauchy = new PLOT.Plot($('#cvCauchy'));
+
+    buildPresetSelect();
+    buildRoute();
+    wireUI();
+    wireCanvas();
+
+    // 先记住初始 hash：applyPreset 内部会重写 hash，必须先存下来
+    var initialHash = location.hash;
+    applyPreset('parabola');
+    if (initialHash && initialHash.length > 1) readHash(initialHash);
+
+    // Cauchy 默认值
+    state.g.f = M.compile(state.g.expr).f;
+    $('#gExpr').value = state.g.expr;
+    $('#cvA').value = state.g.a;
+    $('#cvB').value = state.g.b;
+
+    wireHome();
+
+    var q = new URLSearchParams(location.search);
+    // 深链（?step= / ?tab= / #p=）直接跳过首页
+    if (q.get('step') || q.get('tab') || q.get('p') || (initialHash && initialHash.length > 1)) leaveHome();
+
+    // “继续上次位置”
+    var saved = loadProgress();
+    var rb = $('#resumeLast');
+    if (rb && saved && (saved.step || saved.tab)) {
+      rb.hidden = false;
+      rb.textContent = saved.step ? ('继续上次位置 · 第 ' + saved.step + ' 步') : '继续上次位置';
+    }
+
+    var qTab = q.get('tab');
+    setTab(['stage', 'cauchy', 'err', 'verify'].indexOf(qTab) >= 0 ? qTab : 'stage');
+
+    // 深链：?step=5 直接跳到路线的第 5 步（答辩前存书签）
+    var qStep = parseInt(q.get('step'), 10);
+    if (qStep >= 1 && qStep <= ROUTE.length) goStep(qStep);
+
+    watchCanvases();
+    window.addEventListener('load', function () { update(); });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+<script>
+/* ===== src/selftest.js ===== */
+/* ============================================================
+ * selftest.js —— 数学核自检（浏览器打开 index.html?selftest=1 运行）
+ * 用途：改代码后一键确认"数值部分没坏"，也是答辩时"验得对"的证据之一。
+ * ============================================================ */
+(function (global) {
+  'use strict';
+
+  var M = global.MVT_MATH;
+
+  global.MVT_SELFTEST = function () {
+    var lines = [], pass = 0, fail = 0;
+
+    function check(name, cond, detail) {
+      if (cond) { pass++; lines.push('PASS  ' + name + (detail ? '   [' + detail + ']' : '')); }
+      else { fail++; lines.push('FAIL  ' + name + (detail ? '   [' + detail + ']' : '')); }
+    }
+    function near(a, b, tol) { return Math.abs(a - b) <= (tol == null ? 1e-6 : tol); }
+
+    /* ---- 1. 表达式解析 ---- */
+    check('x^2 在 x=3 取值 9', M.compile('x^2').f(3) === 9);
+    check('sin(pi/2)=1', near(M.compile('sin(pi/2)').f(0), 1, 1e-12));
+    check('一元负号优先级 -x^2 = -(x^2)', M.compile('-x^2').f(3) === -9);
+    check('省略乘号 2x', M.compile('2x').f(3) === 6);
+    check('省略乘号 (x+1)(x-1)', M.compile('(x+1)(x-1)').f(2) === 3);
+    check('复合函数 abs(-3)+sqrt(4)=5', M.compile('abs(-3)+sqrt(4)').f(0) === 5);
+    check('指数右结合 2^3^2 = 2^9', M.compile('2^3^2').f(0) === 512);
+    check('非法字符应报错', (function () {
+      try { M.compile('x@2'); return false; } catch (e) { return true; }
+    })());
+
+    /* ---- 2. 求根 ---- */
+    var roots = M.findRoots(function (x) { return M.deriv(function (t) { return t * t; }, x) - 2; }, 0, 2);
+    check('x² 在 [0,2] 上解 f′=2：唯一 ξ=1', roots.length === 1 && near(roots[0].x, 1, 1e-6),
+      roots.map(function (r) { return r.x.toFixed(6); }).join(','));
+
+    var s2 = M.findRoots(function (x) { return Math.cos(x); }, 0, 2 * Math.PI);
+    check('sin 在 [0,2π] 上有 2 个驻点', s2.length === 2, s2.map(function (r) { return r.x.toFixed(4); }).join(','));
+
+    /* ---- 3. 不可导点识别（AI 代码最容易错的地方） ---- */
+    var absf = function (x) { return Math.abs(x); };
+    check('|x| 在 0 处左右导数不等（kinkGap≈2）', M.kinkGap(absf, 0) > 1.5,
+      'gap=' + M.kinkGap(absf, 0).toFixed(3));
+    var absRoots = M.findRoots(function (x) { return M.deriv(absf, x); }, -1, 1);
+    var absKink = absRoots.some(function (r) {
+      return M.kinkGap(absf, r.x) > 0.02 * (1 + Math.abs(M.deriv(absf, r.x)));
+    });
+    check('|x| 的候选 ξ 会被判为不可导点', absKink,
+      'roots=' + absRoots.map(function (r) { return r.x.toFixed(4); }).join(','));
+    check('光滑点不会误判（x² 在 0.5）', M.kinkGap(function (x) { return x * x; }, 0.5) < 1e-3);
+
+    /* ---- 4. 条件体检 ---- */
+    var jumpf = function (x) { return x < 1 ? x : 0; };
+    var issues = M.checkConditions(jumpf, 0, 1);
+    check('端点跳变被检出', issues.some(function (it) { return it.level === 'error'; }),
+      issues.map(function (it) { return it.msg; }).join(' | '));
+
+    var okIssues = M.checkConditions(function (x) { return x * x; }, 0, 2);
+    check('光滑函数体检通过', okIssues.every(function (it) { return it.level !== 'error'; }));
+
+    /* ---- 5. 三个正例的 ξ 值 ---- */
+    var sqrtf = function (x) { return x < 0 ? NaN : Math.sqrt(x); };
+    var rs = M.findRoots(function (x) { return M.deriv(sqrtf, x) - 1; }, 0, 1);
+    check('√x 在 [0,1] 上 ξ=1/4', rs.length >= 1 && near(rs[0].x, 0.25, 1e-4),
+      rs.map(function (r) { return r.x.toFixed(6); }).join(','));
+
+    var expf = function (x) { return x * Math.exp(-x); };
+    var se = (3 * Math.exp(-3) - 0) / 3;
+    var re = M.findRoots(function (x) { return M.deriv(expf, x) - se; }, 0, 3);
+    check('x·e^(−x) 在 [0,3] 上存在 ξ', re.length >= 1, re.map(function (r) { return r.x.toFixed(5); }).join(','));
+
+    /* ---- 6. Cauchy：f=x², g=x³ 在 [1,2]，理论 ξ=14/9 ---- */
+    var f2 = function (x) { return x * x; }, g3 = function (x) { return x * x * x; };
+    var df = f2(2) - f2(1), dg = g3(2) - g3(1);
+    var rc = M.findRoots(function (x) { return M.deriv(f2, x) * dg - M.deriv(g3, x) * df; }, 1, 2);
+    check('Cauchy ξ = 14/9 ≈ 1.5556', rc.length >= 1 && near(rc[0].x, 14 / 9, 1e-5),
+      rc.map(function (r) { return r.x.toFixed(6); }).join(','));
+
+    /* ---- 6b. Rolle 案例：sin(kx) 的整数频率与切点个数 ---- */
+    [1, 2, 3].forEach(function (k) {
+      var fk = function (x) { return Math.sin(k * x); };
+      var endsEq = Math.abs(fk(0) - fk(2 * Math.PI)) < 1e-9;
+      var rk = M.findRoots(function (x) { return M.deriv(fk, x); }, 0, 2 * Math.PI, { samples: 3000 });
+      check('sin(' + k + 'x) 两端等高且水平切点=' + (2 * k) + ' 个',
+        endsEq && rk.length === 2 * k, 'endsEq=' + endsEq + ' roots=' + rk.length);
+    });
+
+    /* ---- 6c. Cauchy 三点：ξ_f=1.5、η_g=√(7/3)、c=14/9 ---- */
+    var rf = M.findRoots(function (x) { return M.deriv(f2, x) - (f2(2) - f2(1)) / 1; }, 1, 2);
+    check('对 f=x² 用 Lagrange：ξ_f = 1.5', rf.length >= 1 && near(rf[0].x, 1.5, 1e-6),
+      rf.map(function (r) { return r.x.toFixed(6); }).join(','));
+    var rg = M.findRoots(function (x) { return M.deriv(g3, x) - (g3(2) - g3(1)) / 1; }, 1, 2);
+    check('对 g=x³ 用 Lagrange：η_g = √(7/3) ≈ 1.5275',
+      rg.length >= 1 && near(rg[0].x, Math.sqrt(7 / 3), 1e-6),
+      rg.map(function (r) { return r.x.toFixed(6); }).join(','));
+    check('三点互不相同（1.5 < 1.5275 < 1.5556）',
+      rf.length && rg.length && rc.length && rf[0].x < rg[0].x && rg[0].x < rc[0].x);
+
+    /* ---- 7. 数值微分精度 ---- */
+    var dsin = M.deriv(function (x) { return Math.sin(x); }, 1);
+    check('d/dx sin 在 1 处 ≈ cos(1)', near(dsin, Math.cos(1), 1e-7), dsin.toFixed(9));
+
+    lines.push('');
+    lines.push('========  ' + pass + ' passed, ' + fail + ' failed  ========');
+    return lines.join('\n');
+  };
+})(window);
+
+</script>
+<script>
+  if (location.search.indexOf('selftest') >= 0 && window.MVT_SELFTEST) {
+    var pre = document.createElement('pre');
+    pre.id = 'selftest-out';
+    pre.style.cssText = 'position:fixed;inset:0;z-index:9999;background:#000;color:#0f0;font:13px monospace;padding:16px;overflow:auto;margin:0';
+    document.body.appendChild(pre);
+    window.onerror = function (m, src, l, c) {
+      pre.textContent += '\nJS ERROR: ' + m + ' @' + src + ':' + l + ':' + c;
+    };
+    try { pre.textContent = window.MVT_SELFTEST(); }
+    catch (e) { pre.textContent = 'SELFTEST ERROR: ' + e.message + '\n' + (e.stack || ''); }
+  }
+</script>
+</body>
+</html>
