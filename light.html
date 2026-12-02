@@ -805,63 +805,64 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
 <section class="tab" id="tab-err">
   <div class="narrow">
     <p class="lead">
-      这一页直接对应任务书附录二《AI 纠错记录表》。每条都是"AI 这么说过 → 我们怎么发现 → 正确的是什么"，
-      点按钮即可现场调出反例。答辩被抽题时，从这里随便挑一条讲，比背定义有效。
+      这里是<b>数学辨析能力训练</b>：下面六条说法听起来都对，但每一条都能被一个反例推翻。
+      先自己判断真假，再点按钮把反例调出来——看清它错在哪一步。
+      借定义、反例与交互实验去检验一个结论，而不是先入为主地接受它，正是数智时代需要练的判断力。
     </p>
 
     <article class="card">
-      <h3>错误 1　「中值定理里的 ξ 是唯一的」</h3>
-      <p class="say">AI 原话：满足 f′(ξ) = [f(b)−f(a)]/(b−a) 的点 ξ 唯一确定。</p>
+      <h3>说法 1　「中值定理里的 ξ 是唯一的」</h3>
+      <p class="say">待辨析观点：满足 f′(ξ) = [f(b)−f(a)]/(b−a) 的点 ξ 唯一确定。</p>
       <p>定理只保证<b>存在</b>。唯一性需要额外条件（例如 f′ 在 (a,b) 上严格单调）。</p>
-      <p class="why">怎么发现的：画 x³−3x 时，程序解出两个 ξ；换成 sin x 在 [0,2π] 上又有两个。</p>
+      <p class="why">辨析思路：画 x³−3x 时，程序解出两个 ξ；换成 sin x 在 [0,2π] 上又有两个。</p>
       <div class="row"><button class="primary small" data-load="cubic">载入 x³−3x（两个 ξ）</button>
         <button class="ghost small" data-load="sin">载入 sin x</button></div>
       <p class="ref">依据：教材 3.1 节 Rolle / Lagrange 定理的表述（只断言存在 ξ∈(a,b)）。</p>
     </article>
 
     <article class="card">
-      <h3>错误 2　「用中值定理可以算出 ξ 的具体位置」</h3>
-      <p class="say">AI 原话：先求弦斜率，再解 f′(x)=s 即可得到中点 ξ。</p>
+      <h3>说法 2　「用中值定理可以算出 ξ 的具体位置」</h3>
+      <p class="say">待辨析观点：先求弦斜率，再解 f′(x)=s 即可得到中点 ξ。</p>
       <p>这是把"存在性定理"当成了"求根公式"。x² 时 ξ=b/2 只是碰巧能解；换成 x·e^(−x) 就只能数值逼近。</p>
-      <p class="why">怎么发现的：我们试着让程序"报出 ξ 的解析式"，发现只有极少数函数能写出来。</p>
+      <p class="why">辨析思路：试着让程序"报出 ξ 的解析式"，会发现只有极少数函数能写出来。</p>
       <div class="row"><button class="primary small" data-load="expmix">载入 x·e^(−x)</button></div>
       <p class="ref">依据：定理的证明是构造辅助函数 + Rolle，全程不产生 ξ 的表达式。</p>
     </article>
 
     <article class="card">
-      <h3>错误 3　「Rolle 定理要求 f 在闭区间 [a,b] 上可导」</h3>
-      <p class="say">AI 原话：条件为 f 在 [a,b] 上连续且可导。</p>
+      <h3>说法 3　「Rolle 定理要求 f 在闭区间 [a,b] 上可导」</h3>
+      <p class="say">待辨析观点：条件为 f 在 [a,b] 上连续且可导。</p>
       <p>正确条件：<b>[a,b] 上连续</b> + <b>(a,b) 内可导</b>。端点不可导不影响结论。</p>
-      <p class="why">怎么发现的：√x 在 [0,1] 上端点 0 处切线竖直（不可导），但 ξ=1/4 照样存在。</p>
+      <p class="why">辨析思路：√x 在 [0,1] 上端点 0 处切线竖直（不可导），但 ξ=1/4 照样存在。</p>
       <div class="row"><button class="primary small" data-load="sqrt">载入 √x（端点不可导，结论仍成立）</button></div>
       <p class="ref">依据：教材 3.1 节定理条件原文；另见"条件充分不必要"的讨论。</p>
     </article>
 
     <article class="card">
-      <h3>错误 4　「可导 ⇒ 连续，所以"闭区间连续"这个条件是多余的」</h3>
-      <p class="say">AI 原话：既然 f 在 (a,b) 可导，就已经连续了，闭区间连续条件可省。</p>
+      <h3>说法 4　「可导 ⇒ 连续，所以"闭区间连续"这个条件是多余的」</h3>
+      <p class="say">待辨析观点：既然 f 在 (a,b) 可导，就已经连续了，闭区间连续条件可省。</p>
       <p>可导只给出<b>开区间内部</b>的连续；两个端点要单独要求。端点跳变会让结论直接失效。</p>
-      <p class="why">怎么发现的：构造 f(x)=x (0≤x&lt;1)、f(1)=0，弦斜率 0 而 f′≡1，方程无解。</p>
+      <p class="why">辨析思路：构造 f(x)=x (0≤x&lt;1)、f(1)=0，弦斜率 0 而 f′≡1，方程无解。</p>
       <div class="row"><button class="primary small" data-load="jump">载入端点跳变反例</button></div>
       <p class="ref">依据：教材 3.1 节定理条件；反例的关键是 f(1) 被单独改写。</p>
     </article>
 
     <article class="card">
-      <h3>错误 5　「Cauchy 定理 = 对 f、g 分别用 Lagrange 再相除」</h3>
-      <p class="say">AI 原话：由 Lagrange 得 f′(ξ)=Δf/Δx、g′(η)=Δg/Δx，两式相除即得。</p>
+      <h3>说法 5　「Cauchy 定理 = 对 f、g 分别用 Lagrange 再相除」</h3>
+      <p class="say">待辨析观点：由 Lagrange 得 f′(ξ)=Δf/Δx、g′(η)=Δg/Δx，两式相除即得。</p>
       <p>两个 ξ、η <b>一般不是同一个点</b>，不能相除。必须对 F(x)=Δg·f(x) − Δf·g(x) 用 Rolle。
-        另外 g′≠0 这个条件 AI 经常漏掉。</p>
-      <p class="why">怎么发现的：在参数曲线页分别算出三个点后，位置明显不同（1.5000 / 1.5275 / 1.5556）。</p>
+        另外 g′≠0 这个条件也常被忽略。</p>
+      <p class="why">辨析思路：在参数曲线页分别算出三个点后，位置明显不同（1.5000 / 1.5275 / 1.5556）。</p>
       <div class="row"><button class="primary small" data-load="parabola" data-goto="cauchy">去 Cauchy 页看三个点（ξ_f / η_g / c）</button></div>
       <p class="ref">依据：教材 3.1 节 Cauchy 中值定理的证明。</p>
     </article>
 
     <article class="card">
-      <h3>错误 6　「数值求导可以判断某点是否可导」（我们代码里的坑）</h3>
-      <p class="say">AI 生成的代码：用中心差分 (f(x+h)−f(x−h))/(2h) 求导，再解 f′(ξ)=s。</p>
-      <p>在 |x| 的尖点 x=0 处，中心差分给出 0 —— 于是 AI 的代码把"不可导的尖点"<b>验证成了</b>驻点，
-        得出"Rolle 定理成立"的错误结论。这正是"AI 做出来、我们验出来"的典型。</p>
-      <p class="why">怎么改的：同时算左导数与右导数，两者差得远就判为不可导点，不当作 ξ。</p>
+      <h3>说法 6　「数值求导可以判断某点是否可导」（数值近似的盲区）</h3>
+      <p class="say">待辨析观点：用中心差分 (f(x+h)−f(x−h))/(2h) 近似导数，再解 f′(ξ)=s。</p>
+      <p>在 |x| 的尖点 x=0 处，中心差分恰好给出 0：不可导的尖点被算成了驻点，
+        于是"验证"出 Rolle 定理成立——一个由数值近似造出来的假结论。</p>
+      <p class="why">辨析思路：同时算左导数与右导数，两者差得远就判为不可导点，不当作 ξ。</p>
       <div class="row"><button class="primary small" data-load="abs">载入 |x|（尖点被判为不可导）</button>
         <button class="ghost small" data-load="pow23">载入 |x|^(2/3)</button></div>
       <p class="ref">依据：教材 2.1 节导数定义（左右导数存在且相等才可导）。</p>
@@ -873,8 +874,8 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
 <section class="tab" id="tab-verify">
   <div class="narrow">
     <p class="lead">
-      下表由程序<b>现场数值求解</b>生成：对每个预设解 f′(x)=s，列出找到的 ξ 与残差。
-      这一步是"验得对"的证据 —— 页面上的每条结论都能被复算，不是我们画上去的。
+      下表由程序<b>现场求解</b>：对每个预设解 f′(x)=s，列出找到的 ξ 与残差。
+      数字都是算出来的，可以当场复算。
     </p>
     <div class="vt-wrap">
     <table class="vt">
@@ -886,8 +887,8 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
     </div>
     <div class="scroll-hint">← 左右滑动查看完整表格 →</div>
     <p class="caveat">
-      ⚠ 说明：以上均为<b>数值方法</b>（步长 1e-5 的中心差分 + 区间扫描 + 二分），用于教学演示与自检，
-      不构成严格证明。可导性判定用的是"左右导数之差"的启发式，极端函数可能误判 —— 这一点已如实写进作品说明。
+      ⚠ 以上均为<b>数值方法</b>（步长 1e-5 的中心差分 + 区间扫描 + 二分），用于演示与自检，
+      不构成严格证明；可导性判定用的是"左右导数之差"的启发式，极端函数可能误判。
     </p>
     <div class="row"><button class="primary small" id="btnRecompute" onclick="location.reload()">重新计算</button></div>
   </div>
@@ -1222,7 +1223,7 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
       a: 0, b: 6.283185307179586,
       params: [{ key: 'k', label: '整数频率 k（1–3）', min: 1, max: 3, step: 1, value: 1 }],
       f: function (x, p) { return Math.sin(p.k * x); },
-      note: 'k 取整数时 f(0)=0、f(2π)=sin(2πk)=0，两端等高，才是 Rolle 的情形：k=1 有 2 个水平切点，k=2 有 4 个，k=3 有 6 个（具体观察结果，定理只保证至少一个）。若 k 取非整数，f(2π)≠0，就不再是 Rolle 定理的案例 —— 参数范围写错很容易犯，我们把 k 限定为整数。拖动 a、b 之后两端不再等高，页面算的就是一般的 Lagrange 情形（两切线仍与弦平行）。'
+      note: 'k 取整数时 f(0)=0、f(2π)=sin(2πk)=0，两端等高，才是 Rolle 的情形：k=1 有 2 个水平切点，k=2 有 4 个，k=3 有 6 个（具体观察结果，定理只保证至少一个）。若 k 取非整数，f(2π)≠0，就不再是 Rolle 定理的案例 —— 这也是参数设置上常见的误区。拖动 a、b 之后两端不再等高，页面算的就是一般的 Lagrange 情形（两切线仍与弦平行）。'
     },
     {
       id: 'expmix',
@@ -1232,7 +1233,7 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
       a: 0, b: 3,
       params: [{ key: 'k', label: '衰减 k', min: 0.3, max: 3, step: 0.1, value: 1 }],
       f: function (x, p) { return x * Math.exp(-p.k * x); },
-      note: 'f′(x)=e^(−kx)(1−kx)。弦斜率 s=f(b)/b=e^(−kb)>0，而极大点 1/k 右侧 f′<0，所以 f′(x)=s 的解只可能在 1/k 左侧：ξ 永远不会"越过山顶"，b 增大时 ξ 从左侧逼近 1/k。（上一版说明写成"越过极大点"，是错的，已改正。）'
+      note: 'f′(x)=e^(−kx)(1−kx)。弦斜率 s=f(b)/b=e^(−kb)>0，而极大点 1/k 右侧 f′<0，所以 f′(x)=s 的解只可能在 1/k 左侧：ξ 永远不会"越过山顶"，b 增大时 ξ 从左侧逼近 1/k。换句话说，中值点不会出现在极大点右侧。'
     },
     {
       id: 'abs',
@@ -1273,7 +1274,7 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
       a: 0, b: 1,
       params: [],
       f: function (x) { return x < 0 ? NaN : Math.sqrt(x); },
-      note: '端点 0 处不可导（切线竖直），但定理只要求"开区间 (a,b) 内可导"。s=1，解 1/(2√x)=1 得 ξ=1/4 ∈(0,1)，结论照样成立。它说明条件"充分不必要"：条件不满足 ≠ 结论一定不成立。注意：<b>它不是反例</b>，本页归入"条件辨析"，答辩时别说成"反例"。'
+      note: '端点 0 处不可导（切线竖直），但定理只要求"开区间 (a,b) 内可导"。s=1，解 1/(2√x)=1 得 ξ=1/4 ∈(0,1)，结论照样成立。它说明条件"充分不必要"：条件不满足 ≠ 结论一定不成立。注意：<b>它不是反例</b>，属于"条件辨析"——条件不满足，不等于结论不成立。'
     },
     {
       id: 'custom',
@@ -1283,7 +1284,7 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
       a: 0, b: 2,
       params: [],
       f: function (x) { return x * x; },
-      note: '支持 + − * / ^、括号、sin cos tan exp ln log sqrt abs、常数 pi e，可省略乘号（2x、3sin(x)）。答辩时可以让老师现场报一个函数，比预制演示更有说服力。'
+      note: '支持 + − * / ^、括号、sin cos tan exp ln log sqrt abs、常数 pi e，可省略乘号（2x、3sin(x)）。也可以现场输入任意函数，看它的中值点落在哪里。'
     }
   ];
 
@@ -1589,7 +1590,7 @@ button, .tabs button, .step, .qcard{ touch-action: manipulation; }
 (function () {
   'use strict';
 
-  var APP_VERSION = '1.9';          // ← 改版时只改这里，构建脚本会自动命名文件
+  var APP_VERSION = '1.12';          // ← 改版时只改这里，构建脚本会自动命名文件
 
   var M = window.MVT_MATH;
   var PLOT = window.MVT_PLOT;
