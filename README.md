@@ -1,6 +1,6 @@
 # 中值定理剧场
 
-《工科数学分析》数智实践大作业 A2 —— 知识点交互网页 + 讲解视频。
+数智实践大作业 A2 —— 知识点交互网页 + 讲解视频。
 
 **在线访问**：https://feyton-fd.github.io/visual-mean-value/
 浅色版：https://feyton-fd.github.io/visual-mean-value/light.html
